@@ -1,7 +1,7 @@
 import 'package:pipewire_gui/features/pipewire_graph/application/graph_commands.dart';
 import 'package:pipewire_gui/features/pipewire_graph/data/pipewire_repository.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_owner.dart';
-import 'package:pipewire_gui/features/pipewire_graph/domain/models/virtual_node_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_module_spec.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'patchbay_controller.g.dart';
@@ -28,8 +28,8 @@ class PatchbayController extends _$PatchbayController {
   Future<void> setDefault(int nodeId) =>
       _execute((repository) => repository.setDefault(nodeId));
 
-  Future<void> createNode(VirtualNodeSpec spec) =>
-      _execute((repository) => repository.createVirtualNode(spec));
+  Future<void> createNode(List<PulseModuleSpec> modules) =>
+      _execute((repository) => repository.createNode(modules));
 
   /// Removes every node kept alive by [owner].
   Future<void> removeNodes(NodeOwner owner) =>

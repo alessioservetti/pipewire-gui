@@ -13,10 +13,11 @@ import 'package:pipewire_gui/features/patchbay/domain/models/patchbay_view.dart'
 import 'package:pipewire_gui/features/patchbay/presentation/widgets/create_node_dialog.dart';
 import 'package:pipewire_gui/features/patchbay/presentation/widgets/patchbay_canvas.dart';
 import 'package:pipewire_gui/features/pipewire_graph/application/pipewire_graph_provider.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/graph_snapshot.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_owner.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_module_spec.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node_type.dart';
-import 'package:pipewire_gui/features/pipewire_graph/domain/models/virtual_node_spec.dart';
 import 'package:pipewire_gui/features/pipewire_graph/presentation/graph_gate.dart';
 
 class PatchbayPage extends ConsumerWidget {
@@ -72,22 +73,24 @@ class PatchbayPage extends ConsumerWidget {
     }
   }
 
-  /// Opens the modal with the current sinks / sources as targets, then loads the module.
+  /// Opens the modal with the current sinks / sources as targets, then loads the modules.
   Future<void> _createNode(BuildContext context, WidgetRef ref) async {
-    final nodes = ref.read(pipewireGraphProvider).value?.nodes ?? const IListConst<PwNode>([]);
+    final graph = ref.read(pipewireGraphProvider).value ?? const GraphSnapshot();
+    final nodes = graph.nodes;
     final sinks = _options(nodes, PwNodeType.audioSink);
     final monitors = [for (final sink in sinks) (name: '${sink.name}.monitor', label: 'Monitor of ${sink.label}')];
 
-    final spec = await showDialog<VirtualNodeSpec>(
+    final modules = await showDialog<List<PulseModuleSpec>>(
       context: context,
       builder: (context) => CreateNodeDialog(
         sinks: sinks,
         sources: [..._options(nodes, PwNodeType.audioSource), ...monitors],
         takenNames: {for (final node in nodes) node.name},
+        takenPorts: {for (final server in graph.tcpServers) server.port},
       ),
     );
-    if (spec != null && context.mounted) {
-      await ref.read(patchbayControllerProvider.notifier).createNode(spec);
+    if (modules != null && context.mounted) {
+      await ref.read(patchbayControllerProvider.notifier).createNode(modules);
     }
   }
 
@@ -136,6 +139,9 @@ class PatchbayPage extends ConsumerWidget {
   /// What removing [owner] runs, for the confirmation.
   String _removalCommand(NodeOwner owner) => switch (owner) {
     ModuleOwner(:final module) => 'pactl unload-module ${module.index}  # ${module.name}',
+    TcpServerOwner(:final server, :final node) =>
+      'pactl unload-module ${server.index}  # ${server.name}\n'
+          'pactl unload-module ${node.index}  # ${node.name}',
     LoopbackProcessOwner(:final clientId, :final processId) =>
       'pw-cli destroy $clientId  # pw-loopback, PID ${processId ?? '?'} exits',
   };

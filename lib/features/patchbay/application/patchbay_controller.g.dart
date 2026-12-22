@@ -34,7 +34,7 @@ final class PatchbayControllerProvider
 }
 
 String _$patchbayControllerHash() =>
-    r'2641834272f64c20bc6061ea930a289241307e44';
+    r'560d0a6acefe3665b33eb3b6b51a9f944e12812a';
 
 abstract class _$PatchbayController extends $AsyncNotifier<void> {
   FutureOr<void> build();

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:pipewire_gui/core/process/command_runner.dart';
 import 'package:pipewire_gui/features/pipewire_graph/data/dto/pactl_module_dto.dart';
+import 'package:pipewire_gui/features/pipewire_graph/data/dto/pactl_sink_dto.dart';
 import 'package:pipewire_gui/features/pipewire_graph/data/dto/pw_object_dto.dart';
 
 /// Thin wrapper over the PipeWire / WirePlumber / pactl CLIs:
@@ -30,6 +31,16 @@ class PipewireCliService {
         .map(_parseModuleLine)
         .nonNulls
         .toList();
+  }
+
+  /// `pactl -s <server> --format=json list sinks`: the sinks of another machine.
+  Future<List<PactlSinkDto>> remoteSinks(String server) async {
+    final output = await _runner.run('pactl', ['-s', server, '--format=json', 'list', 'sinks']);
+    final decoded = jsonDecode(output) as List<dynamic>;
+    return [
+      for (final item in decoded)
+        PactlSinkDto.fromJson(item as Map<String, Object?>),
+    ];
   }
 
   /// `pw-top -b`, kept running (line-buffered through `stdbuf`).

@@ -11,8 +11,8 @@ import 'package:pipewire_gui/features/patchbay/presentation/widgets/patchbay_vol
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node_type.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_port.dart';
 
-/// Node box: header (title, rate, default star for sinks/sources, type icon), volume bar when the
-/// node has a volume, then inputs on the left edge and outputs on the right edge, row by row
+/// Node box: header (title, rate, network address, default star for sinks/sources, type icon),
+/// volume bar when the node has a volume, then inputs on the left edge and outputs on the right edge, row by row
 /// (row i = input i | output i), like qpwgraph. The default sink / source has a highlighted border,
 /// the selected node a glow around it (outside the box: its size does not change).
 ///
@@ -106,6 +106,13 @@ class _PatchbayNodeBoxState extends State<PatchbayNodeBox> {
                   style: const TextStyle(color: PatchbayColors.nodeTitle, fontSize: 11, fontWeight: FontWeight.w600),
                 ),
                 ..._rateLines(node),
+                if (node.address case final String address)
+                  Text(
+                    address,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: PatchbayColors.nodeTitle, fontSize: 11, fontWeight: FontWeight.w400),
+                  ),
               ],
             ),
           ),
@@ -195,6 +202,8 @@ class _PatchbayNodeBoxState extends State<PatchbayNodeBox> {
         return const Icon(Icons.piano, size: 16, color: Colors.red);
       case PwNodeType.video:
         return const Icon(Icons.videocam, size: 16, color: Colors.deepPurple);
+      case PwNodeType.tcpServer:
+        return const Icon(Icons.dns, size: 16, color: Colors.teal);
       case PwNodeType.other:
         return const Icon(Icons.device_unknown, size: 16, color: Colors.grey);
     }

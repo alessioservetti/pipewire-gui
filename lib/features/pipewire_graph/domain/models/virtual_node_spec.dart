@@ -1,3 +1,7 @@
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_module_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_sample_format.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/tcp_server_spec.dart';
+
 /// A virtual node to create with `pactl load-module` (pipewire-pulse modules).
 ///
 /// Arguments follow pipewire-pulse's parser (module_args_add_props): `key=value` separated by
@@ -5,7 +9,7 @@
 /// Node properties (`sink_properties` / `source_properties`) are a second `key=value` list
 /// quoted inside that value: `sink_properties='device.description="Virtual Sink"'`.
 /// Each argument is passed to pactl as its own argv entry, no shell involved.
-sealed class VirtualNodeSpec {
+sealed class VirtualNodeSpec implements PulseModuleSpec {
   const VirtualNodeSpec({
     required this.name,
     required this.channelMap,
@@ -35,20 +39,15 @@ sealed class VirtualNodeSpec {
   /// More node properties, `key=value` separated by spaces, passed as they are.
   final String extraProperties;
 
-  /// pipewire-pulse module name.
-  String get moduleName;
-
-  /// Module arguments, one per entry.
-  List<String> get moduleArguments;
-
   /// `channels` + `channel_map`: always consistent, the count comes from the map.
   List<String> get _channelArguments => ['channels=${channelMap.length}', 'channel_map=${channelMap.join(',')}'];
 
   /// Node properties as one quoted module argument value. [audioRate] goes in as `audio.rate`
   /// for the modules that accept `rate=` but do not apply it (remap-sink / remap-source).
-  String _properties({int? audioRate}) => _quoted([
+  String _properties({int? audioRate, int? tcpServerPort}) => _quoted([
     'device.description=${_quoted(description.isEmpty ? name : description, '"')}',
     if (audioRate != null) 'audio.rate=$audioRate',
+    if (tcpServerPort != null) '${TcpServerSpec.portProperty}=$tcpServerPort',
     if (resampleDisable) 'resample.disable=true',
     if (extraProperties.trim().isNotEmpty) extraProperties.trim(),
   ].join(' '), "'");
@@ -64,7 +63,11 @@ final class NullSinkSpec extends VirtualNodeSpec {
     super.rate,
     super.resampleDisable,
     super.extraProperties,
+    this.tcpServerPort,
   });
+
+  /// Port of the [TcpServerSpec] this sink is made for: its clients play into it.
+  final int? tcpServerPort;
 
   @override
   String get moduleName => 'module-null-sink';
@@ -72,7 +75,7 @@ final class NullSinkSpec extends VirtualNodeSpec {
   @override
   List<String> get moduleArguments => [
     'sink_name=$name',
-    'sink_properties=${_properties()}',
+    'sink_properties=${_properties(tcpServerPort: tcpServerPort)}',
     ..._channelArguments,
     if (rate case final int explicit) 'rate=$explicit',
   ];
@@ -152,6 +155,57 @@ final class CaptureSpec extends VirtualNodeSpec {
     ..._channelArguments,
     if (inputChannelMap case final List<String> map) 'master_channel_map=${map.join(',')}',
     if (!remix) 'remix=no',
+  ];
+}
+
+/// `module-tunnel-sink`: a sink that plays into a sink of another machine, through the TCP server
+/// of its pipewire-pulse ([TcpServerSpec]). Loading it fails when the server cannot be reached or
+/// has no [remoteSink]; the node goes away when the connection drops.
+/// The tunnel has a fixed rate, it never follows the graph: `resample.disable` is not for it.
+final class TcpClientSpec extends VirtualNodeSpec {
+  const TcpClientSpec({
+    required super.name,
+    required super.channelMap,
+    required this.host,
+    super.description,
+    super.rate = defaultRate,
+    super.extraProperties,
+    this.port = TcpServerSpec.defaultPort,
+    this.remoteSink,
+    this.format = PulseSampleFormat.s16le,
+    this.latencyMs,
+  });
+
+  /// Rate the module uses when `rate=` is missing.
+  static const defaultRate = 48000;
+
+  /// IPv4 address or host name of the server.
+  final String host;
+
+  final int port;
+
+  /// `node.name` of the sink of the server to play into; null → its default sink.
+  final String? remoteSink;
+
+  /// Sample format on the network.
+  final PulseSampleFormat format;
+
+  /// Buffer on the server, in milliseconds; null → module default (200).
+  final int? latencyMs;
+
+  @override
+  String get moduleName => 'module-tunnel-sink';
+
+  @override
+  List<String> get moduleArguments => [
+    _argument('server', 'tcp:$host:$port'),
+    if (remoteSink case final String sink) _argument('sink', sink),
+    'sink_name=$name',
+    'sink_properties=${_properties()}',
+    'format=${format.name}',
+    if (rate case final int fixed) 'rate=$fixed',
+    ..._channelArguments,
+    if (latencyMs case final int latency) 'latency_msec=$latency',
   ];
 }
 

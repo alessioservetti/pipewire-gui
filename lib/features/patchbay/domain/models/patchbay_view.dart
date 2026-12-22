@@ -43,6 +43,9 @@ abstract class PatchbayNode with _$PatchbayNode {
     /// Default sink or default source (`default` metadata).
     @Default(false) bool isDefault,
 
+    /// Network line of a TCP server (where it listens) or client (the server it plays on).
+    String? address,
+
     /// What keeps the node alive (pactl module or pw-loopback process), null if the GUI cannot
     /// remove it. Removing it removes every node with the same owner.
     NodeOwner? owner,

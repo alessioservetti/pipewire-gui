@@ -26,7 +26,8 @@ mixin _$PwNode {
  bool get hasVolume;/// Effective sample rate (`Format.rate`). Null for DSP nodes without a
 /// fixed rate (e.g. remap/loopback): they run at the graph clock.
  int? get rate;/// Module that created the node, null if not created via pactl.
- PwModule? get module;/// What keeps the node alive, when the GUI can remove it: its pactl [module], or the
+ PwModule? get module;/// The running TCP server whose clients play into this node, null for any other node.
+ PwTcpServer? get tcpServer;/// What keeps the node alive, when the GUI can remove it: its pactl [module], or the
 /// `pw-loopback` process that created it. Null for devices, apps, WirePlumber nodes.
  NodeOwner? get owner;/// `node.link-group`: nodes with the same value are connected
 /// internally (e.g. the two halves of a loopback / remap-source).
@@ -45,20 +46,20 @@ $PwNodeCopyWith<PwNode> get copyWith => _$PwNodeCopyWithImpl<PwNode>(this as PwN
 @override
 bool operator ==(Object other) {
   final _this = this as PwNode;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PwNode&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.mediaClass, _this.mediaClass) || other.mediaClass == _this.mediaClass)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.deviceId, _this.deviceId) || other.deviceId == _this.deviceId)&&(identical(other.volume, _this.volume) || other.volume == _this.volume)&&(identical(other.mute, _this.mute) || other.mute == _this.mute)&&(identical(other.hasVolume, _this.hasVolume) || other.hasVolume == _this.hasVolume)&&(identical(other.rate, _this.rate) || other.rate == _this.rate)&&(identical(other.module, _this.module) || other.module == _this.module)&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&(identical(other.linkGroup, _this.linkGroup) || other.linkGroup == _this.linkGroup)&&(identical(other.driverId, _this.driverId) || other.driverId == _this.driverId)&&(identical(other.resampleDisabled, _this.resampleDisabled) || other.resampleDisabled == _this.resampleDisabled));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PwNode&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.mediaClass, _this.mediaClass) || other.mediaClass == _this.mediaClass)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.deviceId, _this.deviceId) || other.deviceId == _this.deviceId)&&(identical(other.volume, _this.volume) || other.volume == _this.volume)&&(identical(other.mute, _this.mute) || other.mute == _this.mute)&&(identical(other.hasVolume, _this.hasVolume) || other.hasVolume == _this.hasVolume)&&(identical(other.rate, _this.rate) || other.rate == _this.rate)&&(identical(other.module, _this.module) || other.module == _this.module)&&(identical(other.tcpServer, _this.tcpServer) || other.tcpServer == _this.tcpServer)&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&(identical(other.linkGroup, _this.linkGroup) || other.linkGroup == _this.linkGroup)&&(identical(other.driverId, _this.driverId) || other.driverId == _this.driverId)&&(identical(other.resampleDisabled, _this.resampleDisabled) || other.resampleDisabled == _this.resampleDisabled));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PwNode;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.description,_this.mediaClass,_this.type,_this.deviceId,_this.volume,_this.mute,_this.hasVolume,_this.rate,_this.module,_this.owner,_this.linkGroup,_this.driverId,_this.resampleDisabled);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.description,_this.mediaClass,_this.type,_this.deviceId,_this.volume,_this.mute,_this.hasVolume,_this.rate,_this.module,_this.tcpServer,_this.owner,_this.linkGroup,_this.driverId,_this.resampleDisabled);
 }
 
 @override
 String toString() {
   final _this = this as PwNode;
-  return 'PwNode(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, mediaClass: ${_this.mediaClass}, type: ${_this.type}, deviceId: ${_this.deviceId}, volume: ${_this.volume}, mute: ${_this.mute}, hasVolume: ${_this.hasVolume}, rate: ${_this.rate}, module: ${_this.module}, owner: ${_this.owner}, linkGroup: ${_this.linkGroup}, driverId: ${_this.driverId}, resampleDisabled: ${_this.resampleDisabled})';
+  return 'PwNode(id: ${_this.id}, name: ${_this.name}, description: ${_this.description}, mediaClass: ${_this.mediaClass}, type: ${_this.type}, deviceId: ${_this.deviceId}, volume: ${_this.volume}, mute: ${_this.mute}, hasVolume: ${_this.hasVolume}, rate: ${_this.rate}, module: ${_this.module}, tcpServer: ${_this.tcpServer}, owner: ${_this.owner}, linkGroup: ${_this.linkGroup}, driverId: ${_this.driverId}, resampleDisabled: ${_this.resampleDisabled})';
 }
 
 
@@ -69,11 +70,11 @@ abstract mixin class $PwNodeCopyWith<$Res>  {
   factory $PwNodeCopyWith(PwNode value, $Res Function(PwNode) _then) = _$PwNodeCopyWithImpl;
 @useResult
 $Res call({
- int id, String name, String description, String mediaClass, PwNodeType type, int? deviceId, double volume, bool mute, bool hasVolume, int? rate, PwModule? module, NodeOwner? owner, String? linkGroup, int? driverId, bool resampleDisabled
+ int id, String name, String description, String mediaClass, PwNodeType type, int? deviceId, double volume, bool mute, bool hasVolume, int? rate, PwModule? module, PwTcpServer? tcpServer, NodeOwner? owner, String? linkGroup, int? driverId, bool resampleDisabled
 });
 
 
-$PwModuleCopyWith<$Res>? get module;$NodeOwnerCopyWith<$Res>? get owner;
+$PwModuleCopyWith<$Res>? get module;$PwTcpServerCopyWith<$Res>? get tcpServer;$NodeOwnerCopyWith<$Res>? get owner;
 
 }
 /// @nodoc
@@ -86,7 +87,7 @@ class _$PwNodeCopyWithImpl<$Res>
 
 /// Create a copy of PwNode
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? mediaClass = null,Object? type = null,Object? deviceId = freezed,Object? volume = null,Object? mute = null,Object? hasVolume = null,Object? rate = freezed,Object? module = freezed,Object? owner = freezed,Object? linkGroup = freezed,Object? driverId = freezed,Object? resampleDisabled = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = null,Object? mediaClass = null,Object? type = null,Object? deviceId = freezed,Object? volume = null,Object? mute = null,Object? hasVolume = null,Object? rate = freezed,Object? module = freezed,Object? tcpServer = freezed,Object? owner = freezed,Object? linkGroup = freezed,Object? driverId = freezed,Object? resampleDisabled = null,}) {
   return _then(PwNode(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -99,7 +100,8 @@ as double,mute: null == mute ? _self.mute : mute // ignore: cast_nullable_to_non
 as bool,hasVolume: null == hasVolume ? _self.hasVolume : hasVolume // ignore: cast_nullable_to_non_nullable
 as bool,rate: freezed == rate ? _self.rate : rate // ignore: cast_nullable_to_non_nullable
 as int?,module: freezed == module ? _self.module : module // ignore: cast_nullable_to_non_nullable
-as PwModule?,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
+as PwModule?,tcpServer: freezed == tcpServer ? _self.tcpServer : tcpServer // ignore: cast_nullable_to_non_nullable
+as PwTcpServer?,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
 as NodeOwner?,linkGroup: freezed == linkGroup ? _self.linkGroup : linkGroup // ignore: cast_nullable_to_non_nullable
 as String?,driverId: freezed == driverId ? _self.driverId : driverId // ignore: cast_nullable_to_non_nullable
 as int?,resampleDisabled: null == resampleDisabled ? _self.resampleDisabled : resampleDisabled // ignore: cast_nullable_to_non_nullable
@@ -117,6 +119,18 @@ $PwModuleCopyWith<$Res>? get module {
 
   return $PwModuleCopyWith<$Res>(_self.module!, (value) {
     return _then(_self.copyWith(module: value));
+  });
+}/// Create a copy of PwNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PwTcpServerCopyWith<$Res>? get tcpServer {
+    if (_self.tcpServer == null) {
+    return null;
+  }
+
+  return $PwTcpServerCopyWith<$Res>(_self.tcpServer!, (value) {
+    return _then(_self.copyWith(tcpServer: value));
   });
 }/// Create a copy of PwNode
 /// with the given fields replaced by the non-null parameter values.
@@ -212,10 +226,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name,  String description,  String mediaClass,  PwNodeType type,  int? deviceId,  double volume,  bool mute,  bool hasVolume,  int? rate,  PwModule? module,  NodeOwner? owner,  String? linkGroup,  int? driverId,  bool resampleDisabled)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name,  String description,  String mediaClass,  PwNodeType type,  int? deviceId,  double volume,  bool mute,  bool hasVolume,  int? rate,  PwModule? module,  PwTcpServer? tcpServer,  NodeOwner? owner,  String? linkGroup,  int? driverId,  bool resampleDisabled)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PwNode() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.mediaClass,_that.type,_that.deviceId,_that.volume,_that.mute,_that.hasVolume,_that.rate,_that.module,_that.owner,_that.linkGroup,_that.driverId,_that.resampleDisabled);case _:
+return $default(_that.id,_that.name,_that.description,_that.mediaClass,_that.type,_that.deviceId,_that.volume,_that.mute,_that.hasVolume,_that.rate,_that.module,_that.tcpServer,_that.owner,_that.linkGroup,_that.driverId,_that.resampleDisabled);case _:
   return orElse();
 
 }
@@ -233,10 +247,10 @@ return $default(_that.id,_that.name,_that.description,_that.mediaClass,_that.typ
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name,  String description,  String mediaClass,  PwNodeType type,  int? deviceId,  double volume,  bool mute,  bool hasVolume,  int? rate,  PwModule? module,  NodeOwner? owner,  String? linkGroup,  int? driverId,  bool resampleDisabled)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name,  String description,  String mediaClass,  PwNodeType type,  int? deviceId,  double volume,  bool mute,  bool hasVolume,  int? rate,  PwModule? module,  PwTcpServer? tcpServer,  NodeOwner? owner,  String? linkGroup,  int? driverId,  bool resampleDisabled)  $default,) {final _that = this;
 switch (_that) {
 case _PwNode():
-return $default(_that.id,_that.name,_that.description,_that.mediaClass,_that.type,_that.deviceId,_that.volume,_that.mute,_that.hasVolume,_that.rate,_that.module,_that.owner,_that.linkGroup,_that.driverId,_that.resampleDisabled);case _:
+return $default(_that.id,_that.name,_that.description,_that.mediaClass,_that.type,_that.deviceId,_that.volume,_that.mute,_that.hasVolume,_that.rate,_that.module,_that.tcpServer,_that.owner,_that.linkGroup,_that.driverId,_that.resampleDisabled);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -253,10 +267,10 @@ return $default(_that.id,_that.name,_that.description,_that.mediaClass,_that.typ
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name,  String description,  String mediaClass,  PwNodeType type,  int? deviceId,  double volume,  bool mute,  bool hasVolume,  int? rate,  PwModule? module,  NodeOwner? owner,  String? linkGroup,  int? driverId,  bool resampleDisabled)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name,  String description,  String mediaClass,  PwNodeType type,  int? deviceId,  double volume,  bool mute,  bool hasVolume,  int? rate,  PwModule? module,  PwTcpServer? tcpServer,  NodeOwner? owner,  String? linkGroup,  int? driverId,  bool resampleDisabled)?  $default,) {final _that = this;
 switch (_that) {
 case _PwNode() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.mediaClass,_that.type,_that.deviceId,_that.volume,_that.mute,_that.hasVolume,_that.rate,_that.module,_that.owner,_that.linkGroup,_that.driverId,_that.resampleDisabled);case _:
+return $default(_that.id,_that.name,_that.description,_that.mediaClass,_that.type,_that.deviceId,_that.volume,_that.mute,_that.hasVolume,_that.rate,_that.module,_that.tcpServer,_that.owner,_that.linkGroup,_that.driverId,_that.resampleDisabled);case _:
   return null;
 
 }
@@ -268,7 +282,7 @@ return $default(_that.id,_that.name,_that.description,_that.mediaClass,_that.typ
 
 
 class _PwNode implements PwNode {
-  const _PwNode({required this.id, required this.name, required this.description, required this.mediaClass, this.type = PwNodeType.other, this.deviceId, this.volume = 1.0, this.mute = false, this.hasVolume = false, this.rate, this.module, this.owner, this.linkGroup, this.driverId, this.resampleDisabled = false});
+  const _PwNode({required this.id, required this.name, required this.description, required this.mediaClass, this.type = PwNodeType.other, this.deviceId, this.volume = 1.0, this.mute = false, this.hasVolume = false, this.rate, this.module, this.tcpServer, this.owner, this.linkGroup, this.driverId, this.resampleDisabled = false});
   
 
 @override final  int id;
@@ -293,6 +307,8 @@ class _PwNode implements PwNode {
 @override final  int? rate;
 /// Module that created the node, null if not created via pactl.
 @override final  PwModule? module;
+/// The running TCP server whose clients play into this node, null for any other node.
+@override final  PwTcpServer? tcpServer;
 /// What keeps the node alive, when the GUI can remove it: its pactl [module], or the
 /// `pw-loopback` process that created it. Null for devices, apps, WirePlumber nodes.
 @override final  NodeOwner? owner;
@@ -315,18 +331,18 @@ _$PwNodeCopyWith<_PwNode> get copyWith => __$PwNodeCopyWithImpl<_PwNode>(this, _
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PwNode&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.mediaClass, mediaClass) || other.mediaClass == mediaClass)&&(identical(other.type, type) || other.type == type)&&(identical(other.deviceId, deviceId) || other.deviceId == deviceId)&&(identical(other.volume, volume) || other.volume == volume)&&(identical(other.mute, mute) || other.mute == mute)&&(identical(other.hasVolume, hasVolume) || other.hasVolume == hasVolume)&&(identical(other.rate, rate) || other.rate == rate)&&(identical(other.module, module) || other.module == module)&&(identical(other.owner, owner) || other.owner == owner)&&(identical(other.linkGroup, linkGroup) || other.linkGroup == linkGroup)&&(identical(other.driverId, driverId) || other.driverId == driverId)&&(identical(other.resampleDisabled, resampleDisabled) || other.resampleDisabled == resampleDisabled));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PwNode&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.mediaClass, mediaClass) || other.mediaClass == mediaClass)&&(identical(other.type, type) || other.type == type)&&(identical(other.deviceId, deviceId) || other.deviceId == deviceId)&&(identical(other.volume, volume) || other.volume == volume)&&(identical(other.mute, mute) || other.mute == mute)&&(identical(other.hasVolume, hasVolume) || other.hasVolume == hasVolume)&&(identical(other.rate, rate) || other.rate == rate)&&(identical(other.module, module) || other.module == module)&&(identical(other.tcpServer, tcpServer) || other.tcpServer == tcpServer)&&(identical(other.owner, owner) || other.owner == owner)&&(identical(other.linkGroup, linkGroup) || other.linkGroup == linkGroup)&&(identical(other.driverId, driverId) || other.driverId == driverId)&&(identical(other.resampleDisabled, resampleDisabled) || other.resampleDisabled == resampleDisabled));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,description,mediaClass,type,deviceId,volume,mute,hasVolume,rate,module,owner,linkGroup,driverId,resampleDisabled);
+    return Object.hash(runtimeType,id,name,description,mediaClass,type,deviceId,volume,mute,hasVolume,rate,module,tcpServer,owner,linkGroup,driverId,resampleDisabled);
 }
 
 @override
 String toString() {
-    return 'PwNode(id: $id, name: $name, description: $description, mediaClass: $mediaClass, type: $type, deviceId: $deviceId, volume: $volume, mute: $mute, hasVolume: $hasVolume, rate: $rate, module: $module, owner: $owner, linkGroup: $linkGroup, driverId: $driverId, resampleDisabled: $resampleDisabled)';
+    return 'PwNode(id: $id, name: $name, description: $description, mediaClass: $mediaClass, type: $type, deviceId: $deviceId, volume: $volume, mute: $mute, hasVolume: $hasVolume, rate: $rate, module: $module, tcpServer: $tcpServer, owner: $owner, linkGroup: $linkGroup, driverId: $driverId, resampleDisabled: $resampleDisabled)';
 }
 
 
@@ -337,11 +353,11 @@ abstract mixin class _$PwNodeCopyWith<$Res> implements $PwNodeCopyWith<$Res> {
   factory _$PwNodeCopyWith(_PwNode value, $Res Function(_PwNode) _then) = __$PwNodeCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String name, String description, String mediaClass, PwNodeType type, int? deviceId, double volume, bool mute, bool hasVolume, int? rate, PwModule? module, NodeOwner? owner, String? linkGroup, int? driverId, bool resampleDisabled
+ int id, String name, String description, String mediaClass, PwNodeType type, int? deviceId, double volume, bool mute, bool hasVolume, int? rate, PwModule? module, PwTcpServer? tcpServer, NodeOwner? owner, String? linkGroup, int? driverId, bool resampleDisabled
 });
 
 
-@override $PwModuleCopyWith<$Res>? get module;@override $NodeOwnerCopyWith<$Res>? get owner;
+@override $PwModuleCopyWith<$Res>? get module;@override $PwTcpServerCopyWith<$Res>? get tcpServer;@override $NodeOwnerCopyWith<$Res>? get owner;
 
 }
 /// @nodoc
@@ -354,7 +370,7 @@ class __$PwNodeCopyWithImpl<$Res>
 
 /// Create a copy of PwNode
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? mediaClass = null,Object? type = null,Object? deviceId = freezed,Object? volume = null,Object? mute = null,Object? hasVolume = null,Object? rate = freezed,Object? module = freezed,Object? owner = freezed,Object? linkGroup = freezed,Object? driverId = freezed,Object? resampleDisabled = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = null,Object? mediaClass = null,Object? type = null,Object? deviceId = freezed,Object? volume = null,Object? mute = null,Object? hasVolume = null,Object? rate = freezed,Object? module = freezed,Object? tcpServer = freezed,Object? owner = freezed,Object? linkGroup = freezed,Object? driverId = freezed,Object? resampleDisabled = null,}) {
   return _then(_PwNode(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -367,7 +383,8 @@ as double,mute: null == mute ? _self.mute : mute // ignore: cast_nullable_to_non
 as bool,hasVolume: null == hasVolume ? _self.hasVolume : hasVolume // ignore: cast_nullable_to_non_nullable
 as bool,rate: freezed == rate ? _self.rate : rate // ignore: cast_nullable_to_non_nullable
 as int?,module: freezed == module ? _self.module : module // ignore: cast_nullable_to_non_nullable
-as PwModule?,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
+as PwModule?,tcpServer: freezed == tcpServer ? _self.tcpServer : tcpServer // ignore: cast_nullable_to_non_nullable
+as PwTcpServer?,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
 as NodeOwner?,linkGroup: freezed == linkGroup ? _self.linkGroup : linkGroup // ignore: cast_nullable_to_non_nullable
 as String?,driverId: freezed == driverId ? _self.driverId : driverId // ignore: cast_nullable_to_non_nullable
 as int?,resampleDisabled: null == resampleDisabled ? _self.resampleDisabled : resampleDisabled // ignore: cast_nullable_to_non_nullable
@@ -386,6 +403,18 @@ $PwModuleCopyWith<$Res>? get module {
 
   return $PwModuleCopyWith<$Res>(_self.module!, (value) {
     return _then(_self.copyWith(module: value));
+  });
+}/// Create a copy of PwNode
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PwTcpServerCopyWith<$Res>? get tcpServer {
+    if (_self.tcpServer == null) {
+    return null;
+  }
+
+  return $PwTcpServerCopyWith<$Res>(_self.tcpServer!, (value) {
+    return _then(_self.copyWith(tcpServer: value));
   });
 }/// Create a copy of PwNode
 /// with the given fields replaced by the non-null parameter values.

@@ -56,11 +56,12 @@ extension NodeOwnerPatterns on NodeOwner {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ModuleOwner value)?  module,TResult Function( LoopbackProcessOwner value)?  loopbackProcess,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ModuleOwner value)?  module,TResult Function( TcpServerOwner value)?  tcpServer,TResult Function( LoopbackProcessOwner value)?  loopbackProcess,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case ModuleOwner() when module != null:
-return module(_that);case LoopbackProcessOwner() when loopbackProcess != null:
+return module(_that);case TcpServerOwner() when tcpServer != null:
+return tcpServer(_that);case LoopbackProcessOwner() when loopbackProcess != null:
 return loopbackProcess(_that);case _:
   return orElse();
 
@@ -79,11 +80,12 @@ return loopbackProcess(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ModuleOwner value)  module,required TResult Function( LoopbackProcessOwner value)  loopbackProcess,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ModuleOwner value)  module,required TResult Function( TcpServerOwner value)  tcpServer,required TResult Function( LoopbackProcessOwner value)  loopbackProcess,}){
 final _that = this;
 switch (_that) {
 case ModuleOwner():
-return module(_that);case LoopbackProcessOwner():
+return module(_that);case TcpServerOwner():
+return tcpServer(_that);case LoopbackProcessOwner():
 return loopbackProcess(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -98,11 +100,12 @@ return loopbackProcess(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ModuleOwner value)?  module,TResult? Function( LoopbackProcessOwner value)?  loopbackProcess,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ModuleOwner value)?  module,TResult? Function( TcpServerOwner value)?  tcpServer,TResult? Function( LoopbackProcessOwner value)?  loopbackProcess,}){
 final _that = this;
 switch (_that) {
 case ModuleOwner() when module != null:
-return module(_that);case LoopbackProcessOwner() when loopbackProcess != null:
+return module(_that);case TcpServerOwner() when tcpServer != null:
+return tcpServer(_that);case LoopbackProcessOwner() when loopbackProcess != null:
 return loopbackProcess(_that);case _:
   return null;
 
@@ -120,10 +123,11 @@ return loopbackProcess(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( PwModule module)?  module,TResult Function( int clientId,  int? processId)?  loopbackProcess,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( PwModule module)?  module,TResult Function( PwModule node,  PwModule server)?  tcpServer,TResult Function( int clientId,  int? processId)?  loopbackProcess,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case ModuleOwner() when module != null:
-return module(_that.module);case LoopbackProcessOwner() when loopbackProcess != null:
+return module(_that.module);case TcpServerOwner() when tcpServer != null:
+return tcpServer(_that.node,_that.server);case LoopbackProcessOwner() when loopbackProcess != null:
 return loopbackProcess(_that.clientId,_that.processId);case _:
   return orElse();
 
@@ -142,10 +146,11 @@ return loopbackProcess(_that.clientId,_that.processId);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( PwModule module)  module,required TResult Function( int clientId,  int? processId)  loopbackProcess,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( PwModule module)  module,required TResult Function( PwModule node,  PwModule server)  tcpServer,required TResult Function( int clientId,  int? processId)  loopbackProcess,}) {final _that = this;
 switch (_that) {
 case ModuleOwner():
-return module(_that.module);case LoopbackProcessOwner():
+return module(_that.module);case TcpServerOwner():
+return tcpServer(_that.node,_that.server);case LoopbackProcessOwner():
 return loopbackProcess(_that.clientId,_that.processId);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -160,10 +165,11 @@ return loopbackProcess(_that.clientId,_that.processId);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( PwModule module)?  module,TResult? Function( int clientId,  int? processId)?  loopbackProcess,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( PwModule module)?  module,TResult? Function( PwModule node,  PwModule server)?  tcpServer,TResult? Function( int clientId,  int? processId)?  loopbackProcess,}) {final _that = this;
 switch (_that) {
 case ModuleOwner() when module != null:
-return module(_that.module);case LoopbackProcessOwner() when loopbackProcess != null:
+return module(_that.module);case TcpServerOwner() when tcpServer != null:
+return tcpServer(_that.node,_that.server);case LoopbackProcessOwner() when loopbackProcess != null:
 return loopbackProcess(_that.clientId,_that.processId);case _:
   return null;
 
@@ -245,6 +251,94 @@ $PwModuleCopyWith<$Res> get module {
   
   return $PwModuleCopyWith<$Res>(_self.module, (value) {
     return _then(_self.copyWith(module: value));
+  });
+}
+}
+
+/// @nodoc
+
+
+class TcpServerOwner implements NodeOwner {
+  const TcpServerOwner({required this.node, required this.server});
+  
+
+ final  PwModule node;
+ final  PwModule server;
+
+/// Create a copy of NodeOwner
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TcpServerOwnerCopyWith<TcpServerOwner> get copyWith => _$TcpServerOwnerCopyWithImpl<TcpServerOwner>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is TcpServerOwner&&(identical(other.node, node) || other.node == node)&&(identical(other.server, server) || other.server == server));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,node,server);
+}
+
+@override
+String toString() {
+    return 'NodeOwner.tcpServer(node: $node, server: $server)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TcpServerOwnerCopyWith<$Res> implements $NodeOwnerCopyWith<$Res> {
+  factory $TcpServerOwnerCopyWith(TcpServerOwner value, $Res Function(TcpServerOwner) _then) = _$TcpServerOwnerCopyWithImpl;
+@useResult
+$Res call({
+ PwModule node, PwModule server
+});
+
+
+$PwModuleCopyWith<$Res> get node;$PwModuleCopyWith<$Res> get server;
+
+}
+/// @nodoc
+class _$TcpServerOwnerCopyWithImpl<$Res>
+    implements $TcpServerOwnerCopyWith<$Res> {
+  _$TcpServerOwnerCopyWithImpl(this._self, this._then);
+
+  final TcpServerOwner _self;
+  final $Res Function(TcpServerOwner) _then;
+
+/// Create a copy of NodeOwner
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? node = null,Object? server = null,}) {
+  return _then(TcpServerOwner(
+node: null == node ? _self.node : node // ignore: cast_nullable_to_non_nullable
+as PwModule,server: null == server ? _self.server : server // ignore: cast_nullable_to_non_nullable
+as PwModule,
+  ));
+}
+
+/// Create a copy of NodeOwner
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PwModuleCopyWith<$Res> get node {
+  
+  return $PwModuleCopyWith<$Res>(_self.node, (value) {
+    return _then(_self.copyWith(node: value));
+  });
+}/// Create a copy of NodeOwner
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PwModuleCopyWith<$Res> get server {
+  
+  return $PwModuleCopyWith<$Res>(_self.server, (value) {
+    return _then(_self.copyWith(server: value));
   });
 }
 }

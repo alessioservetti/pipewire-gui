@@ -24,7 +24,8 @@ mixin _$PatchbayNode {
  bool get resampling;/// The node has a volume to show and set. The value itself is not here (see [PatchbayView]):
 /// the volume bar reads it on its own.
  bool get hasVolume;/// Default sink or default source (`default` metadata).
- bool get isDefault;/// What keeps the node alive (pactl module or pw-loopback process), null if the GUI cannot
+ bool get isDefault;/// Network line of a TCP server (where it listens) or client (the server it plays on).
+ String? get address;/// What keeps the node alive (pactl module or pw-loopback process), null if the GUI cannot
 /// remove it. Removing it removes every node with the same owner.
  NodeOwner? get owner; IList<PwPort> get inputs; IList<PwPort> get outputs;
 /// Create a copy of PatchbayNode
@@ -38,20 +39,20 @@ $PatchbayNodeCopyWith<PatchbayNode> get copyWith => _$PatchbayNodeCopyWithImpl<P
 @override
 bool operator ==(Object other) {
   final _this = this as PatchbayNode;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PatchbayNode&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.key, _this.key) || other.key == _this.key)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.rate, _this.rate) || other.rate == _this.rate)&&(identical(other.requestedRate, _this.requestedRate) || other.requestedRate == _this.requestedRate)&&(identical(other.graphRate, _this.graphRate) || other.graphRate == _this.graphRate)&&(identical(other.resampling, _this.resampling) || other.resampling == _this.resampling)&&(identical(other.hasVolume, _this.hasVolume) || other.hasVolume == _this.hasVolume)&&(identical(other.isDefault, _this.isDefault) || other.isDefault == _this.isDefault)&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&const DeepCollectionEquality().equals(other.inputs, _this.inputs)&&const DeepCollectionEquality().equals(other.outputs, _this.outputs));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PatchbayNode&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.key, _this.key) || other.key == _this.key)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.rate, _this.rate) || other.rate == _this.rate)&&(identical(other.requestedRate, _this.requestedRate) || other.requestedRate == _this.requestedRate)&&(identical(other.graphRate, _this.graphRate) || other.graphRate == _this.graphRate)&&(identical(other.resampling, _this.resampling) || other.resampling == _this.resampling)&&(identical(other.hasVolume, _this.hasVolume) || other.hasVolume == _this.hasVolume)&&(identical(other.isDefault, _this.isDefault) || other.isDefault == _this.isDefault)&&(identical(other.address, _this.address) || other.address == _this.address)&&(identical(other.owner, _this.owner) || other.owner == _this.owner)&&const DeepCollectionEquality().equals(other.inputs, _this.inputs)&&const DeepCollectionEquality().equals(other.outputs, _this.outputs));
 }
 
 
 @override
 int get hashCode {
   final _this = this as PatchbayNode;
-  return Object.hash(runtimeType,_this.id,_this.key,_this.title,_this.type,_this.rate,_this.requestedRate,_this.graphRate,_this.resampling,_this.hasVolume,_this.isDefault,_this.owner,const DeepCollectionEquality().hash(_this.inputs),const DeepCollectionEquality().hash(_this.outputs));
+  return Object.hash(runtimeType,_this.id,_this.key,_this.title,_this.type,_this.rate,_this.requestedRate,_this.graphRate,_this.resampling,_this.hasVolume,_this.isDefault,_this.address,_this.owner,const DeepCollectionEquality().hash(_this.inputs),const DeepCollectionEquality().hash(_this.outputs));
 }
 
 @override
 String toString() {
   final _this = this as PatchbayNode;
-  return 'PatchbayNode(id: ${_this.id}, key: ${_this.key}, title: ${_this.title}, type: ${_this.type}, rate: ${_this.rate}, requestedRate: ${_this.requestedRate}, graphRate: ${_this.graphRate}, resampling: ${_this.resampling}, hasVolume: ${_this.hasVolume}, isDefault: ${_this.isDefault}, owner: ${_this.owner}, inputs: ${_this.inputs}, outputs: ${_this.outputs})';
+  return 'PatchbayNode(id: ${_this.id}, key: ${_this.key}, title: ${_this.title}, type: ${_this.type}, rate: ${_this.rate}, requestedRate: ${_this.requestedRate}, graphRate: ${_this.graphRate}, resampling: ${_this.resampling}, hasVolume: ${_this.hasVolume}, isDefault: ${_this.isDefault}, address: ${_this.address}, owner: ${_this.owner}, inputs: ${_this.inputs}, outputs: ${_this.outputs})';
 }
 
 
@@ -62,7 +63,7 @@ abstract mixin class $PatchbayNodeCopyWith<$Res>  {
   factory $PatchbayNodeCopyWith(PatchbayNode value, $Res Function(PatchbayNode) _then) = _$PatchbayNodeCopyWithImpl;
 @useResult
 $Res call({
- int id, String key, String title, PwNodeType type, int? rate, int? requestedRate, int? graphRate, bool resampling, bool hasVolume, bool isDefault, NodeOwner? owner, IList<PwPort> inputs, IList<PwPort> outputs
+ int id, String key, String title, PwNodeType type, int? rate, int? requestedRate, int? graphRate, bool resampling, bool hasVolume, bool isDefault, String? address, NodeOwner? owner, IList<PwPort> inputs, IList<PwPort> outputs
 });
 
 
@@ -79,7 +80,7 @@ class _$PatchbayNodeCopyWithImpl<$Res>
 
 /// Create a copy of PatchbayNode
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? key = null,Object? title = null,Object? type = null,Object? rate = freezed,Object? requestedRate = freezed,Object? graphRate = freezed,Object? resampling = null,Object? hasVolume = null,Object? isDefault = null,Object? owner = freezed,Object? inputs = null,Object? outputs = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? key = null,Object? title = null,Object? type = null,Object? rate = freezed,Object? requestedRate = freezed,Object? graphRate = freezed,Object? resampling = null,Object? hasVolume = null,Object? isDefault = null,Object? address = freezed,Object? owner = freezed,Object? inputs = null,Object? outputs = null,}) {
   return _then(PatchbayNode(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,key: null == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
@@ -91,7 +92,8 @@ as int?,graphRate: freezed == graphRate ? _self.graphRate : graphRate // ignore:
 as int?,resampling: null == resampling ? _self.resampling : resampling // ignore: cast_nullable_to_non_nullable
 as bool,hasVolume: null == hasVolume ? _self.hasVolume : hasVolume // ignore: cast_nullable_to_non_nullable
 as bool,isDefault: null == isDefault ? _self.isDefault : isDefault // ignore: cast_nullable_to_non_nullable
-as bool,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
+as bool,address: freezed == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
+as String?,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
 as NodeOwner?,inputs: null == inputs ? _self.inputs : inputs // ignore: cast_nullable_to_non_nullable
 as IList<PwPort>,outputs: null == outputs ? _self.outputs : outputs // ignore: cast_nullable_to_non_nullable
 as IList<PwPort>,
@@ -191,10 +193,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String key,  String title,  PwNodeType type,  int? rate,  int? requestedRate,  int? graphRate,  bool resampling,  bool hasVolume,  bool isDefault,  NodeOwner? owner,  IList<PwPort> inputs,  IList<PwPort> outputs)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String key,  String title,  PwNodeType type,  int? rate,  int? requestedRate,  int? graphRate,  bool resampling,  bool hasVolume,  bool isDefault,  String? address,  NodeOwner? owner,  IList<PwPort> inputs,  IList<PwPort> outputs)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PatchbayNode() when $default != null:
-return $default(_that.id,_that.key,_that.title,_that.type,_that.rate,_that.requestedRate,_that.graphRate,_that.resampling,_that.hasVolume,_that.isDefault,_that.owner,_that.inputs,_that.outputs);case _:
+return $default(_that.id,_that.key,_that.title,_that.type,_that.rate,_that.requestedRate,_that.graphRate,_that.resampling,_that.hasVolume,_that.isDefault,_that.address,_that.owner,_that.inputs,_that.outputs);case _:
   return orElse();
 
 }
@@ -212,10 +214,10 @@ return $default(_that.id,_that.key,_that.title,_that.type,_that.rate,_that.reque
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String key,  String title,  PwNodeType type,  int? rate,  int? requestedRate,  int? graphRate,  bool resampling,  bool hasVolume,  bool isDefault,  NodeOwner? owner,  IList<PwPort> inputs,  IList<PwPort> outputs)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String key,  String title,  PwNodeType type,  int? rate,  int? requestedRate,  int? graphRate,  bool resampling,  bool hasVolume,  bool isDefault,  String? address,  NodeOwner? owner,  IList<PwPort> inputs,  IList<PwPort> outputs)  $default,) {final _that = this;
 switch (_that) {
 case _PatchbayNode():
-return $default(_that.id,_that.key,_that.title,_that.type,_that.rate,_that.requestedRate,_that.graphRate,_that.resampling,_that.hasVolume,_that.isDefault,_that.owner,_that.inputs,_that.outputs);case _:
+return $default(_that.id,_that.key,_that.title,_that.type,_that.rate,_that.requestedRate,_that.graphRate,_that.resampling,_that.hasVolume,_that.isDefault,_that.address,_that.owner,_that.inputs,_that.outputs);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -232,10 +234,10 @@ return $default(_that.id,_that.key,_that.title,_that.type,_that.rate,_that.reque
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String key,  String title,  PwNodeType type,  int? rate,  int? requestedRate,  int? graphRate,  bool resampling,  bool hasVolume,  bool isDefault,  NodeOwner? owner,  IList<PwPort> inputs,  IList<PwPort> outputs)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String key,  String title,  PwNodeType type,  int? rate,  int? requestedRate,  int? graphRate,  bool resampling,  bool hasVolume,  bool isDefault,  String? address,  NodeOwner? owner,  IList<PwPort> inputs,  IList<PwPort> outputs)?  $default,) {final _that = this;
 switch (_that) {
 case _PatchbayNode() when $default != null:
-return $default(_that.id,_that.key,_that.title,_that.type,_that.rate,_that.requestedRate,_that.graphRate,_that.resampling,_that.hasVolume,_that.isDefault,_that.owner,_that.inputs,_that.outputs);case _:
+return $default(_that.id,_that.key,_that.title,_that.type,_that.rate,_that.requestedRate,_that.graphRate,_that.resampling,_that.hasVolume,_that.isDefault,_that.address,_that.owner,_that.inputs,_that.outputs);case _:
   return null;
 
 }
@@ -247,7 +249,7 @@ return $default(_that.id,_that.key,_that.title,_that.type,_that.rate,_that.reque
 
 
 class _PatchbayNode implements PatchbayNode {
-  const _PatchbayNode({required this.id, required this.key, required this.title, required this.type, this.rate, this.requestedRate, this.graphRate, this.resampling = false, this.hasVolume = false, this.isDefault = false, this.owner, this.inputs = const IListConst<PwPort>([]), this.outputs = const IListConst<PwPort>([])});
+  const _PatchbayNode({required this.id, required this.key, required this.title, required this.type, this.rate, this.requestedRate, this.graphRate, this.resampling = false, this.hasVolume = false, this.isDefault = false, this.address, this.owner, this.inputs = const IListConst<PwPort>([]), this.outputs = const IListConst<PwPort>([])});
   
 
 @override final  int id;
@@ -269,6 +271,8 @@ class _PatchbayNode implements PatchbayNode {
 @override@JsonKey() final  bool hasVolume;
 /// Default sink or default source (`default` metadata).
 @override@JsonKey() final  bool isDefault;
+/// Network line of a TCP server (where it listens) or client (the server it plays on).
+@override final  String? address;
 /// What keeps the node alive (pactl module or pw-loopback process), null if the GUI cannot
 /// remove it. Removing it removes every node with the same owner.
 @override final  NodeOwner? owner;
@@ -285,18 +289,18 @@ _$PatchbayNodeCopyWith<_PatchbayNode> get copyWith => __$PatchbayNodeCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PatchbayNode&&(identical(other.id, id) || other.id == id)&&(identical(other.key, key) || other.key == key)&&(identical(other.title, title) || other.title == title)&&(identical(other.type, type) || other.type == type)&&(identical(other.rate, rate) || other.rate == rate)&&(identical(other.requestedRate, requestedRate) || other.requestedRate == requestedRate)&&(identical(other.graphRate, graphRate) || other.graphRate == graphRate)&&(identical(other.resampling, resampling) || other.resampling == resampling)&&(identical(other.hasVolume, hasVolume) || other.hasVolume == hasVolume)&&(identical(other.isDefault, isDefault) || other.isDefault == isDefault)&&(identical(other.owner, owner) || other.owner == owner)&&const DeepCollectionEquality().equals(other.inputs, inputs)&&const DeepCollectionEquality().equals(other.outputs, outputs));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PatchbayNode&&(identical(other.id, id) || other.id == id)&&(identical(other.key, key) || other.key == key)&&(identical(other.title, title) || other.title == title)&&(identical(other.type, type) || other.type == type)&&(identical(other.rate, rate) || other.rate == rate)&&(identical(other.requestedRate, requestedRate) || other.requestedRate == requestedRate)&&(identical(other.graphRate, graphRate) || other.graphRate == graphRate)&&(identical(other.resampling, resampling) || other.resampling == resampling)&&(identical(other.hasVolume, hasVolume) || other.hasVolume == hasVolume)&&(identical(other.isDefault, isDefault) || other.isDefault == isDefault)&&(identical(other.address, address) || other.address == address)&&(identical(other.owner, owner) || other.owner == owner)&&const DeepCollectionEquality().equals(other.inputs, inputs)&&const DeepCollectionEquality().equals(other.outputs, outputs));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,key,title,type,rate,requestedRate,graphRate,resampling,hasVolume,isDefault,owner,const DeepCollectionEquality().hash(inputs),const DeepCollectionEquality().hash(outputs));
+    return Object.hash(runtimeType,id,key,title,type,rate,requestedRate,graphRate,resampling,hasVolume,isDefault,address,owner,const DeepCollectionEquality().hash(inputs),const DeepCollectionEquality().hash(outputs));
 }
 
 @override
 String toString() {
-    return 'PatchbayNode(id: $id, key: $key, title: $title, type: $type, rate: $rate, requestedRate: $requestedRate, graphRate: $graphRate, resampling: $resampling, hasVolume: $hasVolume, isDefault: $isDefault, owner: $owner, inputs: $inputs, outputs: $outputs)';
+    return 'PatchbayNode(id: $id, key: $key, title: $title, type: $type, rate: $rate, requestedRate: $requestedRate, graphRate: $graphRate, resampling: $resampling, hasVolume: $hasVolume, isDefault: $isDefault, address: $address, owner: $owner, inputs: $inputs, outputs: $outputs)';
 }
 
 
@@ -307,7 +311,7 @@ abstract mixin class _$PatchbayNodeCopyWith<$Res> implements $PatchbayNodeCopyWi
   factory _$PatchbayNodeCopyWith(_PatchbayNode value, $Res Function(_PatchbayNode) _then) = __$PatchbayNodeCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String key, String title, PwNodeType type, int? rate, int? requestedRate, int? graphRate, bool resampling, bool hasVolume, bool isDefault, NodeOwner? owner, IList<PwPort> inputs, IList<PwPort> outputs
+ int id, String key, String title, PwNodeType type, int? rate, int? requestedRate, int? graphRate, bool resampling, bool hasVolume, bool isDefault, String? address, NodeOwner? owner, IList<PwPort> inputs, IList<PwPort> outputs
 });
 
 
@@ -324,7 +328,7 @@ class __$PatchbayNodeCopyWithImpl<$Res>
 
 /// Create a copy of PatchbayNode
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? key = null,Object? title = null,Object? type = null,Object? rate = freezed,Object? requestedRate = freezed,Object? graphRate = freezed,Object? resampling = null,Object? hasVolume = null,Object? isDefault = null,Object? owner = freezed,Object? inputs = null,Object? outputs = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? key = null,Object? title = null,Object? type = null,Object? rate = freezed,Object? requestedRate = freezed,Object? graphRate = freezed,Object? resampling = null,Object? hasVolume = null,Object? isDefault = null,Object? address = freezed,Object? owner = freezed,Object? inputs = null,Object? outputs = null,}) {
   return _then(_PatchbayNode(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,key: null == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
@@ -336,7 +340,8 @@ as int?,graphRate: freezed == graphRate ? _self.graphRate : graphRate // ignore:
 as int?,resampling: null == resampling ? _self.resampling : resampling // ignore: cast_nullable_to_non_nullable
 as bool,hasVolume: null == hasVolume ? _self.hasVolume : hasVolume // ignore: cast_nullable_to_non_nullable
 as bool,isDefault: null == isDefault ? _self.isDefault : isDefault // ignore: cast_nullable_to_non_nullable
-as bool,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
+as bool,address: freezed == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
+as String?,owner: freezed == owner ? _self.owner : owner // ignore: cast_nullable_to_non_nullable
 as NodeOwner?,inputs: null == inputs ? _self.inputs : inputs // ignore: cast_nullable_to_non_nullable
 as IList<PwPort>,outputs: null == outputs ? _self.outputs : outputs // ignore: cast_nullable_to_non_nullable
 as IList<PwPort>,

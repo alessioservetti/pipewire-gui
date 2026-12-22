@@ -5,6 +5,7 @@ import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_device.dar
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_link.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_port.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_tcp_server.dart';
 
 part 'graph_snapshot.freezed.dart';
 
@@ -20,6 +21,9 @@ abstract class GraphSnapshot with _$GraphSnapshot {
     @Default(IListConst<PwDevice>([])) IList<PwDevice> devices,
     @Default(IListConst<PwPort>([])) IList<PwPort> ports,
     @Default(IListConst<PwLink>([])) IList<PwLink> links,
+
+    /// TCP servers of pipewire-pulse loaded as pactl modules.
+    @Default(IListConst<PwTcpServer>([])) IList<PwTcpServer> tcpServers,
 
     /// `default.audio.sink` from the `default` metadata (node name).
     String? defaultSinkName,

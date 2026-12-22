@@ -13,6 +13,8 @@ part of 'patchbay_view_provider.dart';
 /// Own rate = negotiated `Format.rate` (pw-dump); group rate = rate measured by the PipeWire
 /// profiler for the node's driver (pw-top). Notifies only when the resulting view changes:
 /// a volume change still produces an equal view.
+/// A TCP server loaded without a node (e.g. from a terminal) is a box too, with no ports: it is
+/// only a pactl module, shown to see it and remove it.
 
 @ProviderFor(patchbayView)
 final patchbayViewProvider = PatchbayViewProvider._();
@@ -22,6 +24,8 @@ final patchbayViewProvider = PatchbayViewProvider._();
 /// Own rate = negotiated `Format.rate` (pw-dump); group rate = rate measured by the PipeWire
 /// profiler for the node's driver (pw-top). Notifies only when the resulting view changes:
 /// a volume change still produces an equal view.
+/// A TCP server loaded without a node (e.g. from a terminal) is a box too, with no ports: it is
+/// only a pactl module, shown to see it and remove it.
 
 final class PatchbayViewProvider
     extends $FunctionalProvider<PatchbayView, PatchbayView, PatchbayView>
@@ -31,6 +35,8 @@ final class PatchbayViewProvider
   /// Own rate = negotiated `Format.rate` (pw-dump); group rate = rate measured by the PipeWire
   /// profiler for the node's driver (pw-top). Notifies only when the resulting view changes:
   /// a volume change still produces an equal view.
+  /// A TCP server loaded without a node (e.g. from a terminal) is a box too, with no ports: it is
+  /// only a pactl module, shown to see it and remove it.
   PatchbayViewProvider._()
     : super(
         from: null,
@@ -64,4 +70,4 @@ final class PatchbayViewProvider
   }
 }
 
-String _$patchbayViewHash() => r'10f8549172e86fba1d6ab58bf80b0c8021d447db';
+String _$patchbayViewHash() => r'8f5471dcbc2775b691294995704d7cee9075f701';

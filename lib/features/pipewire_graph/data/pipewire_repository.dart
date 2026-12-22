@@ -6,7 +6,8 @@ import 'package:pipewire_gui/features/pipewire_graph/data/transformers/pw_graph_
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/clock_settings.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/graph_snapshot.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_owner.dart';
-import 'package:pipewire_gui/features/pipewire_graph/domain/models/virtual_node_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_module_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_remote_sink.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'pipewire_repository.g.dart';
@@ -31,6 +32,10 @@ class PipewireRepository {
   /// Graph rate of every active driver (driver id → rate), live from the PipeWire profiler.
   Stream<IMap<int, int>> watchDriverRates() => _service.driverRates().map((rates) => rates.lock);
 
+  /// Sinks of the machine whose TCP server is at [host]:[port].
+  Future<IList<PwRemoteSink>> fetchRemoteSinks(String host, int port) async =>
+      PwGraphTransformer.toRemoteSinks(await _service.remoteSinks('tcp:$host:$port'));
+
   /// [volume] in wpctl scale, 1.0 = 100%.
   Future<void> setVolume(int nodeId, double volume) =>
       _service.wpctl(['set-volume', '$nodeId', volume.toStringAsFixed(3)]);
@@ -49,19 +54,35 @@ class PipewireRepository {
 
   Future<void> unlink(int linkId) => _service.pwLink(['-d', '$linkId']);
 
-  /// `pactl load-module <module> <args>`: the node lives until the module is unloaded or
-  /// pipewire-pulse restarts.
-  Future<void> createVirtualNode(VirtualNodeSpec spec) =>
-      _service.pactl(['load-module', spec.moduleName, ...spec.moduleArguments]);
+  /// `pactl load-module <module> <args>` for each of [modules], in order: they live until they are
+  /// unloaded or pipewire-pulse restarts. When one fails the ones before it are unloaded.
+  Future<void> createNode(List<PulseModuleSpec> modules) async {
+    final loaded = <String>[];
+    try {
+      for (final spec in modules) {
+        final index = await _service.pactl(['load-module', spec.moduleName, ...spec.moduleArguments]);
+        loaded.add(index.trim());
+      }
+    } on Exception {
+      for (final index in loaded) {
+        await _service.pactl(['unload-module', index]);
+      }
+      rethrow;
+    }
+  }
 
   /// Removes every node kept alive by [owner]:
   /// - pactl module → `pactl unload-module <index>`;
+  /// - TCP server → the same for the server, then for the node of its clients;
   /// - pw-loopback → `pw-cli destroy <client id>`: the process gets disconnected and exits
   ///   (its loopback module tears down on the lost connection, pw-loopback quits with it).
   Future<void> removeNodes(NodeOwner owner) async {
     switch (owner) {
       case ModuleOwner(:final module):
         await _service.pactl(['unload-module', '${module.index}']);
+      case TcpServerOwner(:final server, :final node):
+        await _service.pactl(['unload-module', '${server.index}']);
+        await _service.pactl(['unload-module', '${node.index}']);
       case LoopbackProcessOwner(:final clientId):
         await _service.pwCli(['destroy', '$clientId']);
     }

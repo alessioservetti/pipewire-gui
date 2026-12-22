@@ -4,10 +4,12 @@ import 'package:pipewire_gui/features/patchbay/domain/models/patchbay_view.dart'
 import 'package:pipewire_gui/features/pipewire_graph/application/driver_rates_provider.dart';
 import 'package:pipewire_gui/features/pipewire_graph/application/pipewire_graph_provider.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/graph_snapshot.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_owner.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_rates.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node_type.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_port.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_tcp_server.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'patchbay_view_provider.g.dart';
@@ -17,6 +19,8 @@ part 'patchbay_view_provider.g.dart';
 /// Own rate = negotiated `Format.rate` (pw-dump); group rate = rate measured by the PipeWire
 /// profiler for the node's driver (pw-top). Notifies only when the resulting view changes:
 /// a volume change still produces an equal view.
+/// A TCP server loaded without a node (e.g. from a terminal) is a box too, with no ports: it is
+/// only a pactl module, shown to see it and remove it.
 @riverpod
 PatchbayView patchbayView(Ref ref) {
   final graph = ref.watch(pipewireGraphProvider.select((s) => s.value)) ?? const GraphSnapshot();
@@ -48,9 +52,28 @@ PatchbayView patchbayView(Ref ref) {
         resampling: resamples(node, driverRates),
         hasVolume: node.hasVolume,
         isDefault: node.name == graph.defaultSinkName || node.name == graph.defaultSourceName,
+        address: switch (node.tcpServer) {
+          final PwTcpServer server => 'TCP server ${server.address}',
+          null => node.module?.arguments['server'],
+        },
         owner: node.owner,
         inputs: _sorted(portsByNode[node.id] ?? const [], PortDirection.input),
         outputs: _sorted(portsByNode[node.id] ?? const [], PortDirection.output),
+      ),
+    );
+  }
+
+  final withNode = graph.nodes.map((n) => n.tcpServer).nonNulls.toSet();
+  for (final server in graph.tcpServers.where((s) => !withNode.contains(s))) {
+    nodes.add(
+      PatchbayNode(
+        // Module indices start at 2^29: no clash with the PipeWire ids of the nodes.
+        id: server.module.index,
+        key: '${server.module.name}|${server.address}',
+        title: 'TCP server',
+        type: PwNodeType.tcpServer,
+        address: server.address,
+        owner: NodeOwner.module(server.module),
       ),
     );
   }

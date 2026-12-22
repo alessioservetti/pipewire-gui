@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:pipewire_gui/features/pipewire_graph/data/dto/pactl_module_dto.dart';
+import 'package:pipewire_gui/features/pipewire_graph/data/dto/pactl_sink_dto.dart';
 import 'package:pipewire_gui/features/pipewire_graph/data/dto/pw_object_dto.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/clock_settings.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/graph_snapshot.dart';
@@ -13,6 +14,9 @@ import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node.dart'
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node_type.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_port.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_profile.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_remote_sink.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_tcp_server.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/tcp_server_spec.dart';
 
 typedef _Mixer = ({double volume, bool mute});
 
@@ -38,21 +42,25 @@ abstract final class PwGraphTransformer {
         if (o.type == PwObjectType.client) o.id: o,
     };
     final modulesByIndex = <int, PwModule>{for (final m in modules) m.index: _module(m)};
+    final tcpServers = modulesByIndex.values.map(_tcpServer).nonNulls.toIList();
     final metadata = _metadata(objects);
 
     return GraphSnapshot(
       nodes: objects
           .where((o) => o.type == PwObjectType.node)
-          .map((o) => _node(o, devicesById, clientsById, modulesByIndex))
+          .map((o) => _node(o, devicesById, clientsById, modulesByIndex, tcpServers))
           .toIList(),
       devices: objects.where((o) => o.type == PwObjectType.device).map(_device).toIList(),
       ports: objects.where((o) => o.type == PwObjectType.port).map(_port).nonNulls.toIList(),
       links: objects.where((o) => o.type == PwObjectType.link).map(_link).nonNulls.toIList(),
+      tcpServers: tcpServers,
       defaultSinkName: metadata.sink,
       defaultSourceName: metadata.source,
       clock: metadata.clock,
     );
   }
+
+  static IList<PwRemoteSink> toRemoteSinks(List<PactlSinkDto> sinks) => sinks.map(_remoteSink).toIList();
 
   // ---------------------------------------------------------------- objects
 
@@ -61,10 +69,13 @@ abstract final class PwGraphTransformer {
     Map<int, PwObjectDto> devicesById,
     Map<int, PwObjectDto> clientsById,
     Map<int, PwModule> modulesByIndex,
+    IList<PwTcpServer> tcpServers,
   ) {
     final props = _props(o.info);
     final deviceId = _int(props['device.id']);
     final module = modulesByIndex[_int(props['pulse.module.id'])];
+    final serverPort = _int(props[TcpServerSpec.portProperty]);
+    final tcpServer = tcpServers.where((server) => server.port == serverPort).firstOrNull;
     final mixer = _routeMixer(devicesById[deviceId], _int(props['card.profile.device'])) ?? _nodeMixer(o.info);
 
     return PwNode(
@@ -84,18 +95,23 @@ abstract final class PwGraphTransformer {
       hasVolume: mixer != null,
       rate: _int(_params(o.info, 'Format').firstOrNull?['rate']),
       module: module,
-      owner: _owner(module, _int(props['client.id']), clientsById),
+      tcpServer: tcpServer,
+      owner: _owner(module, tcpServer, _int(props['client.id']), clientsById),
       linkGroup: _string(props['node.link-group']),
       driverId: _int(props['node.driver-id']),
       resampleDisabled: props['resample.disable'] == true,
     );
   }
 
-  /// Removable owner of a node: its pactl module, else its client when that is a `pw-loopback`
-  /// process (`application.process.binary` of the Client object, `client.id` of the node).
+  /// Removable owner of a node: its pactl module (with the [tcpServer] it was made for), else its
+  /// client when that is a `pw-loopback` process (`application.process.binary` of the Client
+  /// object, `client.id` of the node).
   /// Any other client (apps, WirePlumber) is not an owner the GUI may destroy.
-  static NodeOwner? _owner(PwModule? module, int? clientId, Map<int, PwObjectDto> clientsById) {
+  static NodeOwner? _owner(PwModule? module, PwTcpServer? tcpServer, int? clientId, Map<int, PwObjectDto> clientsById) {
     final client = _props(clientsById[clientId]?.info);
+    if (module != null && tcpServer != null) {
+      return NodeOwner.tcpServer(node: module, server: tcpServer.module);
+    }
     if (module != null) {
       return NodeOwner.module(module);
     }
@@ -191,6 +207,27 @@ abstract final class PwGraphTransformer {
   }
 
   static PwModule _module(PactlModuleDto dto) => PwModule(index: dto.index, name: dto.name, arguments: _moduleArguments(dto.argument));
+
+  /// `module-native-protocol-tcp port=4713 listen=0.0.0.0`, null for any other module.
+  static PwTcpServer? _tcpServer(PwModule module) {
+    if (module.name == TcpServerSpec.name) {
+      return PwTcpServer(
+        module: module,
+        port: _int(module.arguments['port']) ?? TcpServerSpec.defaultPort,
+        listen: module.arguments['listen'],
+      );
+    }
+    return null;
+  }
+
+  static PwRemoteSink _remoteSink(PactlSinkDto dto) {
+    final description = _string(dto.description);
+    return PwRemoteSink(
+      name: dto.name,
+      description: description != null && description != '(null)' ? description : dto.name,
+      tcpServerPort: _int(dto.properties[TcpServerSpec.portProperty]),
+    );
+  }
 
   // --------------------------------------------------------------- metadata
 

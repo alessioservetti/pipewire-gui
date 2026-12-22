@@ -11,6 +11,10 @@ sealed class NodeOwner with _$NodeOwner {
   /// `pactl unload-module`.
   const factory NodeOwner.module(PwModule module) = ModuleOwner;
 
+  /// Node made for a TCP server: the null sink its clients play into ([node]) and the [server]
+  /// module. Two pactl modules, removed together.
+  const factory NodeOwner.tcpServer({required PwModule node, required PwModule server}) = TcpServerOwner;
+
   /// `pw-loopback` process (started from a terminal, it keeps running): removed by destroying
   /// its PipeWire client (`pw-cli destroy`), the process loses the connection and exits.
   const factory NodeOwner.loopbackProcess({required int clientId, int? processId}) = LoopbackProcessOwner;

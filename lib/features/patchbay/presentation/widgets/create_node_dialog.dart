@@ -1,6 +1,15 @@
+import 'dart:io' show InternetAddress, InternetAddressType;
+
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pipewire_gui/core/theme/console_colors.dart';
 import 'package:pipewire_gui/core/widgets/console_widgets.dart';
+import 'package:pipewire_gui/features/pipewire_graph/application/remote_sinks_provider.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_module_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_sample_format.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_remote_sink.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/tcp_server_spec.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/virtual_node_spec.dart';
 
 /// A node to pick in a dropdown: `node.name` (what the module wants) and the label to show.
@@ -8,13 +17,21 @@ typedef NodeOption = ({String name, String label});
 
 typedef _ChannelPreset = ({String label, List<String> positions});
 
-enum _Kind { nullSink, loopbackSink, capture }
+enum _Kind { nullSink, loopbackSink, capture, tcpClient, tcpServer }
 
 /// Modal to create a virtual node with `pactl load-module`: null sink, loopback sink
-/// (module-remap-sink, passive output) or capture (module-remap-source).
-/// Pops the [VirtualNodeSpec] on Create, null on Cancel. The exact command is previewed live.
-class CreateNodeDialog extends StatefulWidget {
-  const CreateNodeDialog({super.key, required this.sinks, required this.sources, required this.takenNames});
+/// (module-remap-sink, passive output), capture (module-remap-source), TCP client
+/// (module-tunnel-sink) or TCP server (module-native-protocol-tcp + the null sink its clients play
+/// into). Pops the modules to load on Create, null on Cancel. The exact commands are previewed
+/// live.
+class CreateNodeDialog extends ConsumerStatefulWidget {
+  const CreateNodeDialog({
+    super.key,
+    required this.sinks,
+    required this.sources,
+    required this.takenNames,
+    required this.takenPorts,
+  });
 
   /// Outputs for the loopback sink.
   final List<NodeOption> sinks;
@@ -25,11 +42,14 @@ class CreateNodeDialog extends StatefulWidget {
   /// `node.name` already in use.
   final Set<String> takenNames;
 
+  /// Ports of the running TCP servers.
+  final Set<int> takenPorts;
+
   @override
-  State<CreateNodeDialog> createState() => _CreateNodeDialogState();
+  ConsumerState<CreateNodeDialog> createState() => _CreateNodeDialogState();
 }
 
-class _CreateNodeDialogState extends State<CreateNodeDialog> {
+class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
   static const _rates = [44100, 48000, 88200, 96000, 176400, 192000];
 
   static const List<_ChannelPreset> _presets = [
@@ -57,6 +77,10 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
   final _description = TextEditingController();
   final _customChannels = TextEditingController();
   final _extraProperties = TextEditingController();
+  final _host = TextEditingController();
+  final _port = TextEditingController();
+  final _latency = TextEditingController();
+  final _listen = TextEditingController();
 
   _Kind _kind = _Kind.nullSink;
 
@@ -73,12 +97,25 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
   int? _rate;
   bool _resampleDisable = false;
 
+  /// Sample format of the TCP client.
+  PulseSampleFormat _format = PulseSampleFormat.s16le;
+
+  /// Sinks of the server typed for the TCP client; null until its address is valid.
+  AsyncValue<IList<PwRemoteSink>>? _remoteSinks;
+
+  /// Sink picked for the TCP client (name null = default sink of the server); null → none yet.
+  ({String? name})? _pickedSink;
+
   @override
   void dispose() {
     _name.dispose();
     _description.dispose();
     _customChannels.dispose();
     _extraProperties.dispose();
+    _host.dispose();
+    _port.dispose();
+    _latency.dispose();
+    _listen.dispose();
     super.dispose();
   }
 
@@ -94,18 +131,56 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
   /// [_targetChannels] if still valid for the current channel count.
   _ChannelPreset? get _validTargetChannels => _targetPresets.contains(_targetChannels) ? _targetChannels : null;
 
-  VirtualNodeSpec _spec() {
+  /// Port of the TCP client / server; empty → the default one.
+  int get _portNumber => int.tryParse(_port.text.trim()) ?? TcpServerSpec.defaultPort;
+
+  AsyncValue<IList<PwRemoteSink>>? _watchRemoteSinks() {
+    final host = _host.text.trim();
+    if (_kind == _Kind.tcpClient && _validateHost(host) == null && _validatePort(_port.text) == null) {
+      return ref.watch(remoteSinksProvider(host, _portNumber));
+    }
+    return null;
+  }
+
+  /// The picked sink while the server has it, else the node of that TCP server; null → the default
+  /// sink of the server.
+  String? get _remoteSink {
+    final sinks = _remoteSinks?.value ?? const IListConst<PwRemoteSink>([]);
+    return switch (_pickedSink) {
+      (name: null) => null,
+      (name: final String name) when sinks.any((sink) => sink.name == name) => name,
+      _ => sinks.where((sink) => sink.tcpServerPort == _portNumber).firstOrNull?.name,
+    };
+  }
+
+  /// First answer of the server still to come: the sink to play into is not known yet.
+  bool get _readingRemoteSinks => switch (_remoteSinks) {
+    final AsyncValue<IList<PwRemoteSink>> sinks => !sinks.hasValue && !sinks.hasError,
+    null => false,
+  };
+
+  /// What to load, in order: the TCP server, then the node its clients play into.
+  List<PulseModuleSpec> _modules() {
+    final listen = _listen.text.trim();
+    return [
+      if (_kind == _Kind.tcpServer) TcpServerSpec(port: _portNumber, listen: listen.isNotEmpty ? listen : null),
+      _node(),
+    ];
+  }
+
+  VirtualNodeSpec _node() {
     final name = _name.text.trim();
     final description = _description.text.trim();
     final extra = _extraProperties.text.trim();
     return switch (_kind) {
-      _Kind.nullSink => NullSinkSpec(
+      _Kind.nullSink || _Kind.tcpServer => NullSinkSpec(
         name: name,
         description: description,
         channelMap: _channelMap,
         rate: _rate,
         resampleDisable: _resampleDisable,
         extraProperties: extra,
+        tcpServerPort: _kind == _Kind.tcpServer ? _portNumber : null,
       ),
       _Kind.loopbackSink => LoopbackSinkSpec(
         name: name,
@@ -129,17 +204,30 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
         inputChannelMap: _validTargetChannels?.positions,
         remix: _remix,
       ),
+      _Kind.tcpClient => TcpClientSpec(
+        name: name,
+        description: description,
+        channelMap: _channelMap,
+        rate: _rate ?? TcpClientSpec.defaultRate,
+        extraProperties: extra,
+        host: _host.text.trim(),
+        port: _portNumber,
+        remoteSink: _remoteSink,
+        format: _format,
+        latencyMs: int.tryParse(_latency.text.trim()),
+      ),
     };
   }
 
   void _submit() {
     if (_formKey.currentState?.validate() ?? false) {
-      Navigator.of(context).pop(_spec());
+      Navigator.of(context).pop(_modules());
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    _remoteSinks = _watchRemoteSinks();
     return Form(
       key: _formKey,
       autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -151,7 +239,12 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
         subtitle: 'Virtual node via pactl load-module, lives until removed',
         actions: [
           ConsoleButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
-          ConsoleButton(label: 'Create node', icon: Icons.add, kind: ConsoleButtonKind.primary, onPressed: _submit),
+          ConsoleButton(
+            label: 'Create node',
+            icon: Icons.add,
+            kind: ConsoleButtonKind.primary,
+            onPressed: _readingRemoteSinks ? null : _submit,
+          ),
         ],
         children: [
           _kindCards(),
@@ -176,8 +269,19 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
                 onChanged: (value) => setState(() => _target = value),
               ),
             ),
+          if (_kind == _Kind.tcpClient) ...[_clientFields(), _remoteSinkField()],
+          if (_kind == _Kind.tcpServer) ...[_serverFields(), _serverWarning()],
           _channelFields(),
           _rateFields(),
+          if (_kind == _Kind.tcpClient)
+            ConsoleField(
+              label: 'Sample format',
+              child: ConsoleSegmented<PulseSampleFormat>(
+                value: _format,
+                items: [for (final format in PulseSampleFormat.values) (format, format.name)],
+                onChanged: (value) => setState(() => _format = value),
+              ),
+            ),
           ConsoleField(
             label: 'Extra node properties',
             child: ConsoleTextField(
@@ -193,16 +297,139 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
     );
   }
 
+  /// TCP server: where it listens.
+  Widget _serverFields() {
+    return Row(
+      key: const ValueKey(_Kind.tcpServer),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Expanded(
+          child: ConsoleField(
+            label: 'Listen address',
+            child: ConsoleTextField(
+              controller: _listen,
+              mono: true,
+              hint: 'Empty = every address',
+              validator: _validateListen,
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        ),
+        Expanded(child: _portField()),
+      ],
+    );
+  }
+
+  Widget _serverWarning() {
+    return const Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Icon(Icons.warning_amber, size: 16, color: ConsoleColors.warning),
+        Expanded(
+          child: Text('No password: whoever reaches this port can play to and record from this PipeWire', style: consoleHintStyle),
+        ),
+      ],
+    );
+  }
+
+  /// TCP client: the server to play on.
+  Widget _clientFields() {
+    return Row(
+      key: const ValueKey(_Kind.tcpClient),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Expanded(
+          flex: 2,
+          child: ConsoleField(
+            label: 'Server',
+            child: ConsoleTextField(
+              controller: _host,
+              mono: true,
+              hint: '192.168.1.10',
+              validator: _validateHost,
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        ),
+        Expanded(child: _portField()),
+        Expanded(
+          child: ConsoleField(
+            label: 'Latency (ms)',
+            child: ConsoleTextField(
+              controller: _latency,
+              mono: true,
+              hint: '200',
+              validator: _validateLatency,
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Sinks read from the server; its TCP server node is preselected.
+  Widget _remoteSinkField() {
+    final sinks = _remoteSinks?.value ?? const IListConst<PwRemoteSink>([]);
+    return ConsoleField(
+      label: 'Play into',
+      hint: _remoteSinksHint(),
+      child: ConsoleSelect<String?>(
+        value: _remoteSink,
+        items: [(null, 'Default sink of the server'), for (final sink in sinks) (sink.name, sink.description)],
+        detail: (name) => name,
+        onChanged: (value) => setState(() => _pickedSink = (name: value)),
+      ),
+    );
+  }
+
+  String? _remoteSinksHint() => switch (_remoteSinks) {
+    null => 'Type the address of the server to read its sinks',
+    AsyncValue(:final Object error) => errorSummary(error),
+    AsyncValue(hasValue: true) => null,
+    _ => 'Reading the sinks of the server…',
+  };
+
+  Widget _portField() {
+    return ConsoleField(
+      label: 'Port',
+      child: ConsoleTextField(
+        controller: _port,
+        mono: true,
+        hint: '${TcpServerSpec.defaultPort}',
+        validator: _validatePort,
+        onChanged: (_) => setState(() {}),
+      ),
+    );
+  }
+
   Widget _kindCards() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        _kindRow([
+          _kindCard(_Kind.nullSink, Icons.speaker, 'Null sink', 'No device behind; audio comes out of its monitor'),
+          _kindCard(_Kind.loopbackSink, Icons.repeat, 'Loopback sink', 'Forwards to an output, passive: the DAC can change rate'),
+          _kindCard(_Kind.capture, Icons.mic_none, 'Capture', 'Records from a source or a sink monitor'),
+        ]),
+        _kindRow([
+          _kindCard(_Kind.tcpClient, Icons.lan_outlined, 'TCP client', 'Plays on another machine, into a sink of its TCP server'),
+          _kindCard(_Kind.tcpServer, Icons.dns_outlined, 'TCP server', 'Receives what the TCP clients play: link it to any output'),
+        ]),
+      ],
+    );
+  }
+
+  Widget _kindRow(List<Widget> cards) {
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
-        children: [
-          Expanded(child: _kindCard(_Kind.nullSink, Icons.speaker, 'Null sink', 'No device behind; audio comes out of its monitor')),
-          Expanded(child: _kindCard(_Kind.loopbackSink, Icons.repeat, 'Loopback sink', 'Forwards to an output, passive: the DAC can change rate')),
-          Expanded(child: _kindCard(_Kind.capture, Icons.mic_none, 'Capture', 'Records from a source or a sink monitor')),
-        ],
+        children: [for (final card in cards) Expanded(child: card)],
       ),
     );
   }
@@ -309,7 +536,7 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
               validator: _validatePositions,
               onChanged: (_) => setState(() {}),
             ),
-          if (_kind != _Kind.nullSink)
+          if (_kind == _Kind.loopbackSink || _kind == _Kind.capture)
             Row(
               spacing: 10,
               children: [
@@ -331,31 +558,35 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
     );
   }
 
+  /// The TCP client has a fixed rate: neither "Follow graph" nor `resample.disable`.
   Widget _rateFields() {
+    final fixed = _kind == _Kind.tcpClient;
     return ConsoleField(
       label: 'Sample rate',
+      hint: fixed ? 'Fixed: the tunnel resamples when the graph runs at another rate' : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
           ConsoleSegmented<int?>(
-            value: _rate,
+            value: fixed ? _rate ?? TcpClientSpec.defaultRate : _rate,
             mono: true,
-            items: [(null, 'Follow graph'), for (final rate in _rates) (rate, _shortRate(rate))],
+            items: [if (!fixed) (null, 'Follow graph'), for (final rate in _rates) (rate, _shortRate(rate))],
             onChanged: (value) => setState(() {
               _rate = value;
               _resampleDisable = _resampleDisable && value == null;
             }),
           ),
-          ConsoleSwitchRow(
-            title: 'resample.disable',
-            monoTitle: true,
-            description: _rate == null
-                ? 'Never resample: always run at the graph rate'
-                : 'Not with an explicit rate: the node would fail to start when the graph runs at another rate',
-            value: _resampleDisable,
-            onChanged: _rate == null ? (value) => setState(() => _resampleDisable = value) : null,
-          ),
+          if (!fixed)
+            ConsoleSwitchRow(
+              title: 'resample.disable',
+              monoTitle: true,
+              description: _rate == null
+                  ? 'Never resample: always run at the graph rate'
+                  : 'Not with an explicit rate: the node would fail to start when the graph runs at another rate',
+              value: _resampleDisable,
+              onChanged: _rate == null ? (value) => setState(() => _resampleDisable = value) : null,
+            ),
         ],
       ),
     );
@@ -363,18 +594,24 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
 
   /// Shell-ready (copy and paste works), keys and values colored.
   Widget _preview() {
-    final spec = _spec();
-    final arguments = [for (final argument in spec.moduleArguments) _shellQuoted(argument)];
-    final text = ['pactl load-module ${spec.moduleName}', for (final argument in arguments) '    $argument'].join(' \\\n');
+    final modules = _modules();
     return ConsoleCodeBlock(
-      text: text,
+      text: modules.map(_command).join('\n'),
       spans: [
-        const TextSpan(text: 'pactl load-module '),
-        TextSpan(text: spec.moduleName, style: const TextStyle(color: ConsoleColors.accentBright)),
-        for (final argument in arguments) ..._argumentSpans(argument),
+        for (final (index, module) in modules.indexed) ...[
+          if (index > 0) const TextSpan(text: '\n'),
+          const TextSpan(text: 'pactl load-module '),
+          TextSpan(text: module.moduleName, style: const TextStyle(color: ConsoleColors.accentBright)),
+          for (final argument in module.moduleArguments) ..._argumentSpans(_shellQuoted(argument)),
+        ],
       ],
     );
   }
+
+  String _command(PulseModuleSpec module) => [
+    'pactl load-module ${module.moduleName}',
+    for (final argument in module.moduleArguments) '    ${_shellQuoted(argument)}',
+  ].join(' \\\n');
 
   /// ` \` + newline + indented `key=value`, key and value colored.
   List<TextSpan> _argumentSpans(String argument) {
@@ -403,6 +640,42 @@ class _CreateNodeDialogState extends State<CreateNodeDialog> {
       _ when widget.takenNames.contains(name) => 'A node with this name already exists',
       _ => null,
     };
+  }
+
+  String? _validateHost(String? value) {
+    final host = value?.trim() ?? '';
+    return switch (host) {
+      '' => 'Required',
+      _ when !_namePattern.hasMatch(host) => 'IPv4 address or host name',
+      _ => null,
+    };
+  }
+
+  /// Empty → the default port. A server also needs a port no other server is using.
+  String? _validatePort(String? value) {
+    final text = value?.trim() ?? '';
+    final port = text.isNotEmpty ? int.tryParse(text) : TcpServerSpec.defaultPort;
+    return switch (port) {
+      final int number when number < 1 || number > 65535 => 'From 1 to 65535',
+      final int number when _kind == _Kind.tcpServer && widget.takenPorts.contains(number) => 'A TCP server is already on $number',
+      null => 'Not a number',
+      _ => null,
+    };
+  }
+
+  /// Empty → the module default.
+  String? _validateLatency(String? value) {
+    final text = value?.trim() ?? '';
+    final latency = int.tryParse(text);
+    final valid = text.isEmpty || (latency != null && latency > 0);
+    return valid ? null : 'Milliseconds, above 0';
+  }
+
+  /// Empty → every address.
+  String? _validateListen(String? value) {
+    final address = value?.trim() ?? '';
+    final valid = address.isEmpty || InternetAddress.tryParse(address)?.type == InternetAddressType.IPv4;
+    return valid ? null : 'IPv4 address of this machine';
   }
 
   String? _validatePositions(String? value) {
