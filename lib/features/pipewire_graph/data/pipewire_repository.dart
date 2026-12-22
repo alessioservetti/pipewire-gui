@@ -8,6 +8,8 @@ import 'package:pipewire_gui/features/pipewire_graph/domain/models/graph_snapsho
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_owner.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_module_spec.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_remote_sink.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/rtp_receiver_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/rtp_sender_spec.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'pipewire_repository.g.dart';
@@ -56,6 +58,7 @@ class PipewireRepository {
 
   /// `pactl load-module <module> <args>` for each of [modules], in order: they live until they are
   /// unloaded or pipewire-pulse restarts. When one fails the ones before it are unloaded.
+  /// A new RTP sender also reloads the RTP receivers, see [_reloadRtpReceivers].
   Future<void> createNode(List<PulseModuleSpec> modules) async {
     final loaded = <String>[];
     try {
@@ -69,19 +72,34 @@ class PipewireRepository {
       }
       rethrow;
     }
+    if (modules.any((spec) => spec is RtpSenderSpec)) {
+      await _reloadRtpReceivers();
+    }
+  }
+
+  /// Every RTP sender and receiver opens the SAP port (UDP 9875) and an announcement only reaches
+  /// the last one that did: a sender loaded after a receiver leaves it deaf. Loading the receiver
+  /// again, with the same arguments, puts it back last.
+  Future<void> _reloadRtpReceivers() async {
+    for (final module in await _service.pulseModules()) {
+      if (module.name == RtpReceiverSpec.name) {
+        await _service.pactl(['unload-module', '${module.index}']);
+        await _service.pactl(['load-module', module.name, module.argument]);
+      }
+    }
   }
 
   /// Removes every node kept alive by [owner]:
   /// - pactl module → `pactl unload-module <index>`;
-  /// - TCP server → the same for the server, then for the node of its clients;
+  /// - TCP server, RTP sender / receiver → the same for that module, then for its null sink;
   /// - pw-loopback → `pw-cli destroy <client id>`: the process gets disconnected and exits
   ///   (its loopback module tears down on the lost connection, pw-loopback quits with it).
   Future<void> removeNodes(NodeOwner owner) async {
     switch (owner) {
       case ModuleOwner(:final module):
         await _service.pactl(['unload-module', '${module.index}']);
-      case TcpServerOwner(:final server, :final node):
-        await _service.pactl(['unload-module', '${server.index}']);
+      case NetworkNodeOwner(:final network, :final node):
+        await _service.pactl(['unload-module', '${network.index}']);
         await _service.pactl(['unload-module', '${node.index}']);
       case LoopbackProcessOwner(:final clientId):
         await _service.pwCli(['destroy', '$clientId']);

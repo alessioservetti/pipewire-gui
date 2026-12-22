@@ -9,6 +9,9 @@ import 'package:pipewire_gui/features/pipewire_graph/application/remote_sinks_pr
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_module_spec.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_sample_format.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_remote_sink.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/rtp_receiver_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/rtp_sample_format.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/rtp_sender_spec.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/tcp_server_spec.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/virtual_node_spec.dart';
 
@@ -17,12 +20,13 @@ typedef NodeOption = ({String name, String label});
 
 typedef _ChannelPreset = ({String label, List<String> positions});
 
-enum _Kind { nullSink, loopbackSink, capture, tcpClient, tcpServer }
+enum _Kind { nullSink, loopbackSink, capture, tcpClient, tcpServer, rtpSender, rtpReceiver }
 
 /// Modal to create a virtual node with `pactl load-module`: null sink, loopback sink
 /// (module-remap-sink, passive output), capture (module-remap-source), TCP client
-/// (module-tunnel-sink) or TCP server (module-native-protocol-tcp + the null sink its clients play
-/// into). Pops the modules to load on Create, null on Cancel. The exact commands are previewed
+/// (module-tunnel-sink), TCP server (module-native-protocol-tcp + the null sink its clients play
+/// into), RTP sender (null sink + module-rtp-send) or RTP receiver (null sink + module-rtp-recv).
+/// Pops the modules to load on Create, null on Cancel. The exact commands are previewed
 /// live.
 class CreateNodeDialog extends ConsumerStatefulWidget {
   const CreateNodeDialog({
@@ -31,6 +35,7 @@ class CreateNodeDialog extends ConsumerStatefulWidget {
     required this.sources,
     required this.takenNames,
     required this.takenPorts,
+    required this.rtpReceiverRunning,
   });
 
   /// Outputs for the loopback sink.
@@ -44,6 +49,9 @@ class CreateNodeDialog extends ConsumerStatefulWidget {
 
   /// Ports of the running TCP servers.
   final Set<int> takenPorts;
+
+  /// An RTP receiver is already loaded: it hears every sender, there is no use for another one.
+  final bool rtpReceiverRunning;
 
   @override
   ConsumerState<CreateNodeDialog> createState() => _CreateNodeDialogState();
@@ -99,6 +107,9 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
 
   /// Sample format of the TCP client.
   PulseSampleFormat _format = PulseSampleFormat.s16le;
+
+  /// Sample format of the RTP sender.
+  RtpSampleFormat _rtpFormat = RtpSampleFormat.s16be;
 
   /// Sinks of the server typed for the TCP client; null until its address is valid.
   AsyncValue<IList<PwRemoteSink>>? _remoteSinks;
@@ -159,13 +170,34 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
     null => false,
   };
 
-  /// What to load, in order: the TCP server, then the node its clients play into.
+  /// The rate is the one on the network: neither "Follow graph" nor `resample.disable`.
+  bool get _fixedRate => _kind == _Kind.tcpClient || _kind == _Kind.rtpSender;
+
+  bool get _canCreate => !_readingRemoteSinks && !(_kind == _Kind.rtpReceiver && widget.rtpReceiverRunning);
+
+  /// What to load, in order. The TCP server goes before its node (it fails when the port is
+  /// taken), the RTP modules after it (they look for the sink when they start).
   List<PulseModuleSpec> _modules() {
     final listen = _listen.text.trim();
-    return [
-      if (_kind == _Kind.tcpServer) TcpServerSpec(port: _portNumber, listen: listen.isNotEmpty ? listen : null),
-      _node(),
-    ];
+    return switch (_kind) {
+      _Kind.tcpServer => [TcpServerSpec(port: _portNumber, listen: listen.isNotEmpty ? listen : null), _node()],
+      _Kind.rtpSender => [
+        _node(),
+        RtpSenderSpec(
+          sinkName: _name.text.trim(),
+          destination: _host.text.trim(),
+          channelMap: _channelMap,
+          port: int.tryParse(_port.text.trim()),
+          rate: _rate ?? RtpSenderSpec.defaultRate,
+          format: _rtpFormat,
+        ),
+      ],
+      _Kind.rtpReceiver => [
+        _node(),
+        RtpReceiverSpec(sinkName: _name.text.trim(), latencyMs: int.tryParse(_latency.text.trim())),
+      ],
+      _ => [_node()],
+    };
   }
 
   VirtualNodeSpec _node() {
@@ -173,14 +205,16 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
     final description = _description.text.trim();
     final extra = _extraProperties.text.trim();
     return switch (_kind) {
-      _Kind.nullSink || _Kind.tcpServer => NullSinkSpec(
+      // The null sink of an RTP sender follows the graph: only the stream it feeds has a fixed rate.
+      _Kind.nullSink || _Kind.tcpServer || _Kind.rtpSender || _Kind.rtpReceiver => NullSinkSpec(
         name: name,
         description: description,
         channelMap: _channelMap,
-        rate: _rate,
-        resampleDisable: _resampleDisable,
+        rate: _fixedRate ? null : _rate,
+        resampleDisable: _resampleDisable && !_fixedRate,
         extraProperties: extra,
         tcpServerPort: _kind == _Kind.tcpServer ? _portNumber : null,
+        forRtp: _kind == _Kind.rtpSender || _kind == _Kind.rtpReceiver,
       ),
       _Kind.loopbackSink => LoopbackSinkSpec(
         name: name,
@@ -243,7 +277,7 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
             label: 'Create node',
             icon: Icons.add,
             kind: ConsoleButtonKind.primary,
-            onPressed: _readingRemoteSinks ? null : _submit,
+            onPressed: _canCreate ? _submit : null,
           ),
         ],
         children: [
@@ -270,7 +304,23 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
               ),
             ),
           if (_kind == _Kind.tcpClient) ...[_clientFields(), _remoteSinkField()],
-          if (_kind == _Kind.tcpServer) ...[_serverFields(), _serverWarning()],
+          if (_kind == _Kind.tcpServer) ...[
+            _serverFields(),
+            _warning('No password: whoever reaches this port can play to and record from this PipeWire'),
+          ],
+          if (_kind == _Kind.rtpSender) ...[
+            _senderFields(),
+            if (widget.rtpReceiverRunning)
+              _warning('The running RTP receiver is loaded again after the sender: what it plays stops for about 10 seconds'),
+          ],
+          if (_kind == _Kind.rtpReceiver) ...[
+            _receiverFields(),
+            _warning(
+              widget.rtpReceiverRunning
+                  ? 'An RTP receiver is already running and hears every sender: a second one would only take its place'
+                  : 'No password: it plays every RTP sender announced to this machine',
+            ),
+          ],
           _channelFields(),
           _rateFields(),
           if (_kind == _Kind.tcpClient)
@@ -280,6 +330,15 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
                 value: _format,
                 items: [for (final format in PulseSampleFormat.values) (format, format.name)],
                 onChanged: (value) => setState(() => _format = value),
+              ),
+            ),
+          if (_kind == _Kind.rtpSender)
+            ConsoleField(
+              label: 'Sample format',
+              child: ConsoleSegmented<RtpSampleFormat>(
+                value: _rtpFormat,
+                items: [for (final format in RtpSampleFormat.values) (format, format.name)],
+                onChanged: (value) => setState(() => _rtpFormat = value),
               ),
             ),
           ConsoleField(
@@ -316,21 +375,60 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
             ),
           ),
         ),
-        Expanded(child: _portField()),
+        Expanded(child: _portField(hint: '${TcpServerSpec.defaultPort}')),
       ],
     );
   }
 
-  Widget _serverWarning() {
-    return const Row(
+  Widget _warning(String text) {
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        Icon(Icons.warning_amber, size: 16, color: ConsoleColors.warning),
-        Expanded(
-          child: Text('No password: whoever reaches this port can play to and record from this PipeWire', style: consoleHintStyle),
-        ),
+        const Icon(Icons.warning_amber, size: 16, color: ConsoleColors.warning),
+        Expanded(child: Text(text, style: consoleHintStyle)),
       ],
+    );
+  }
+
+  /// RTP sender: the machine to send to.
+  Widget _senderFields() {
+    return Row(
+      key: const ValueKey(_Kind.rtpSender),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Expanded(
+          flex: 2,
+          child: ConsoleField(
+            label: 'Receiver',
+            child: ConsoleTextField(
+              controller: _host,
+              mono: true,
+              hint: '192.168.1.10',
+              validator: _validateDestination,
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        ),
+        Expanded(child: _portField(hint: 'Automatic')),
+      ],
+    );
+  }
+
+  /// RTP receiver: everything else comes from the announcement of the sender.
+  Widget _receiverFields() {
+    return ConsoleField(
+      key: const ValueKey(_Kind.rtpReceiver),
+      label: 'Latency (ms)',
+      hint: 'A sender shows up by itself within about 10 seconds',
+      child: ConsoleTextField(
+        controller: _latency,
+        mono: true,
+        hint: '100',
+        validator: _validateLatency,
+        onChanged: (_) => setState(() {}),
+      ),
     );
   }
 
@@ -354,7 +452,7 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
             ),
           ),
         ),
-        Expanded(child: _portField()),
+        Expanded(child: _portField(hint: '${TcpServerSpec.defaultPort}')),
         Expanded(
           child: ConsoleField(
             label: 'Latency (ms)',
@@ -393,13 +491,13 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
     _ => 'Reading the sinks of the server…',
   };
 
-  Widget _portField() {
+  Widget _portField({required String hint}) {
     return ConsoleField(
       label: 'Port',
       child: ConsoleTextField(
         controller: _port,
         mono: true,
-        hint: '${TcpServerSpec.defaultPort}',
+        hint: hint,
         validator: _validatePort,
         onChanged: (_) => setState(() {}),
       ),
@@ -419,6 +517,10 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
         _kindRow([
           _kindCard(_Kind.tcpClient, Icons.lan_outlined, 'TCP client', 'Plays on another machine, into a sink of its TCP server'),
           _kindCard(_Kind.tcpServer, Icons.dns_outlined, 'TCP server', 'Receives what the TCP clients play: link it to any output'),
+        ]),
+        _kindRow([
+          _kindCard(_Kind.rtpSender, Icons.upload_outlined, 'RTP sender', 'Sends what plays into it over UDP; lost packets stay lost'),
+          _kindCard(_Kind.rtpReceiver, Icons.download_outlined, 'RTP receiver', 'Receives the RTP senders over UDP: link it to any output'),
         ]),
       ],
     );
@@ -558,26 +660,24 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
     );
   }
 
-  /// The TCP client has a fixed rate: neither "Follow graph" nor `resample.disable`.
   Widget _rateFields() {
-    final fixed = _kind == _Kind.tcpClient;
     return ConsoleField(
       label: 'Sample rate',
-      hint: fixed ? 'Fixed: the tunnel resamples when the graph runs at another rate' : null,
+      hint: _fixedRate ? 'Fixed on the network: resampled when the graph runs at another rate' : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
           ConsoleSegmented<int?>(
-            value: fixed ? _rate ?? TcpClientSpec.defaultRate : _rate,
+            value: _fixedRate ? _rate ?? TcpClientSpec.defaultRate : _rate,
             mono: true,
-            items: [if (!fixed) (null, 'Follow graph'), for (final rate in _rates) (rate, _shortRate(rate))],
+            items: [if (!_fixedRate) (null, 'Follow graph'), for (final rate in _rates) (rate, _shortRate(rate))],
             onChanged: (value) => setState(() {
               _rate = value;
               _resampleDisable = _resampleDisable && value == null;
             }),
           ),
-          if (!fixed)
+          if (!_fixedRate)
             ConsoleSwitchRow(
               title: 'resample.disable',
               monoTitle: true,
@@ -651,7 +751,15 @@ class _CreateNodeDialogState extends ConsumerState<CreateNodeDialog> {
     };
   }
 
-  /// Empty → the default port. A server also needs a port no other server is using.
+  /// A single machine: a multicast group would not reach [RtpReceiverSpec].
+  String? _validateDestination(String? value) {
+    final text = value?.trim() ?? '';
+    final address = InternetAddress.tryParse(text);
+    final valid = address != null && address.type == InternetAddressType.IPv4 && !address.isMulticast && text != '0.0.0.0';
+    return valid ? null : 'IPv4 address of the receiver';
+  }
+
+  /// Empty → the default port (TCP) or an automatic one (RTP). A server also needs a port no other server is using.
   String? _validatePort(String? value) {
     final text = value?.trim() ?? '';
     final port = text.isNotEmpty ? int.tryParse(text) : TcpServerSpec.defaultPort;

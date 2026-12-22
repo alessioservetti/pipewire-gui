@@ -43,7 +43,7 @@ abstract class PatchbayNode with _$PatchbayNode {
     /// Default sink or default source (`default` metadata).
     @Default(false) bool isDefault,
 
-    /// Network line of a TCP server (where it listens) or client (the server it plays on).
+    /// Network line of the TCP and RTP nodes: where they listen, send or play.
     String? address,
 
     /// What keeps the node alive (pactl module or pw-loopback process), null if the GUI cannot

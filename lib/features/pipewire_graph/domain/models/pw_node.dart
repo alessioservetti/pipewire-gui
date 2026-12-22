@@ -1,8 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_owner.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_module.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_network_module.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node_type.dart';
-import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_tcp_server.dart';
 
 part 'pw_node.freezed.dart';
 
@@ -41,8 +41,12 @@ abstract class PwNode with _$PwNode {
     /// Module that created the node, null if not created via pactl.
     PwModule? module,
 
-    /// The running TCP server whose clients play into this node, null for any other node.
-    PwTcpServer? tcpServer,
+    /// The running network module this null sink was made for (the clients of a TCP server play
+    /// into it, an RTP sender sends it, ...), null for any other node.
+    PwNetworkModule? network,
+
+    /// `ip:port` an RTP stream is sent to (`rtp.destination.*`), null for any other node.
+    String? rtpDestination,
 
     /// What keeps the node alive, when the GUI can remove it: its pactl [module], or the
     /// `pw-loopback` process that created it. Null for devices, apps, WirePlumber nodes.

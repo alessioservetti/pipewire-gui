@@ -56,12 +56,12 @@ extension NodeOwnerPatterns on NodeOwner {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ModuleOwner value)?  module,TResult Function( TcpServerOwner value)?  tcpServer,TResult Function( LoopbackProcessOwner value)?  loopbackProcess,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ModuleOwner value)?  module,TResult Function( NetworkNodeOwner value)?  network,TResult Function( LoopbackProcessOwner value)?  loopbackProcess,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case ModuleOwner() when module != null:
-return module(_that);case TcpServerOwner() when tcpServer != null:
-return tcpServer(_that);case LoopbackProcessOwner() when loopbackProcess != null:
+return module(_that);case NetworkNodeOwner() when network != null:
+return network(_that);case LoopbackProcessOwner() when loopbackProcess != null:
 return loopbackProcess(_that);case _:
   return orElse();
 
@@ -80,12 +80,12 @@ return loopbackProcess(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ModuleOwner value)  module,required TResult Function( TcpServerOwner value)  tcpServer,required TResult Function( LoopbackProcessOwner value)  loopbackProcess,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ModuleOwner value)  module,required TResult Function( NetworkNodeOwner value)  network,required TResult Function( LoopbackProcessOwner value)  loopbackProcess,}){
 final _that = this;
 switch (_that) {
 case ModuleOwner():
-return module(_that);case TcpServerOwner():
-return tcpServer(_that);case LoopbackProcessOwner():
+return module(_that);case NetworkNodeOwner():
+return network(_that);case LoopbackProcessOwner():
 return loopbackProcess(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -100,12 +100,12 @@ return loopbackProcess(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ModuleOwner value)?  module,TResult? Function( TcpServerOwner value)?  tcpServer,TResult? Function( LoopbackProcessOwner value)?  loopbackProcess,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ModuleOwner value)?  module,TResult? Function( NetworkNodeOwner value)?  network,TResult? Function( LoopbackProcessOwner value)?  loopbackProcess,}){
 final _that = this;
 switch (_that) {
 case ModuleOwner() when module != null:
-return module(_that);case TcpServerOwner() when tcpServer != null:
-return tcpServer(_that);case LoopbackProcessOwner() when loopbackProcess != null:
+return module(_that);case NetworkNodeOwner() when network != null:
+return network(_that);case LoopbackProcessOwner() when loopbackProcess != null:
 return loopbackProcess(_that);case _:
   return null;
 
@@ -123,11 +123,11 @@ return loopbackProcess(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( PwModule module)?  module,TResult Function( PwModule node,  PwModule server)?  tcpServer,TResult Function( int clientId,  int? processId)?  loopbackProcess,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( PwModule module)?  module,TResult Function( PwModule node,  PwModule network)?  network,TResult Function( int clientId,  int? processId)?  loopbackProcess,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case ModuleOwner() when module != null:
-return module(_that.module);case TcpServerOwner() when tcpServer != null:
-return tcpServer(_that.node,_that.server);case LoopbackProcessOwner() when loopbackProcess != null:
+return module(_that.module);case NetworkNodeOwner() when network != null:
+return network(_that.node,_that.network);case LoopbackProcessOwner() when loopbackProcess != null:
 return loopbackProcess(_that.clientId,_that.processId);case _:
   return orElse();
 
@@ -146,11 +146,11 @@ return loopbackProcess(_that.clientId,_that.processId);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( PwModule module)  module,required TResult Function( PwModule node,  PwModule server)  tcpServer,required TResult Function( int clientId,  int? processId)  loopbackProcess,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( PwModule module)  module,required TResult Function( PwModule node,  PwModule network)  network,required TResult Function( int clientId,  int? processId)  loopbackProcess,}) {final _that = this;
 switch (_that) {
 case ModuleOwner():
-return module(_that.module);case TcpServerOwner():
-return tcpServer(_that.node,_that.server);case LoopbackProcessOwner():
+return module(_that.module);case NetworkNodeOwner():
+return network(_that.node,_that.network);case LoopbackProcessOwner():
 return loopbackProcess(_that.clientId,_that.processId);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -165,11 +165,11 @@ return loopbackProcess(_that.clientId,_that.processId);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( PwModule module)?  module,TResult? Function( PwModule node,  PwModule server)?  tcpServer,TResult? Function( int clientId,  int? processId)?  loopbackProcess,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( PwModule module)?  module,TResult? Function( PwModule node,  PwModule network)?  network,TResult? Function( int clientId,  int? processId)?  loopbackProcess,}) {final _that = this;
 switch (_that) {
 case ModuleOwner() when module != null:
-return module(_that.module);case TcpServerOwner() when tcpServer != null:
-return tcpServer(_that.node,_that.server);case LoopbackProcessOwner() when loopbackProcess != null:
+return module(_that.module);case NetworkNodeOwner() when network != null:
+return network(_that.node,_that.network);case LoopbackProcessOwner() when loopbackProcess != null:
 return loopbackProcess(_that.clientId,_that.processId);case _:
   return null;
 
@@ -258,66 +258,66 @@ $PwModuleCopyWith<$Res> get module {
 /// @nodoc
 
 
-class TcpServerOwner implements NodeOwner {
-  const TcpServerOwner({required this.node, required this.server});
+class NetworkNodeOwner implements NodeOwner {
+  const NetworkNodeOwner({required this.node, required this.network});
   
 
  final  PwModule node;
- final  PwModule server;
+ final  PwModule network;
 
 /// Create a copy of NodeOwner
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
-$TcpServerOwnerCopyWith<TcpServerOwner> get copyWith => _$TcpServerOwnerCopyWithImpl<TcpServerOwner>(this, _$identity);
+$NetworkNodeOwnerCopyWith<NetworkNodeOwner> get copyWith => _$NetworkNodeOwnerCopyWithImpl<NetworkNodeOwner>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is TcpServerOwner&&(identical(other.node, node) || other.node == node)&&(identical(other.server, server) || other.server == server));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NetworkNodeOwner&&(identical(other.node, node) || other.node == node)&&(identical(other.network, network) || other.network == network));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,node,server);
+    return Object.hash(runtimeType,node,network);
 }
 
 @override
 String toString() {
-    return 'NodeOwner.tcpServer(node: $node, server: $server)';
+    return 'NodeOwner.network(node: $node, network: $network)';
 }
 
 
 }
 
 /// @nodoc
-abstract mixin class $TcpServerOwnerCopyWith<$Res> implements $NodeOwnerCopyWith<$Res> {
-  factory $TcpServerOwnerCopyWith(TcpServerOwner value, $Res Function(TcpServerOwner) _then) = _$TcpServerOwnerCopyWithImpl;
+abstract mixin class $NetworkNodeOwnerCopyWith<$Res> implements $NodeOwnerCopyWith<$Res> {
+  factory $NetworkNodeOwnerCopyWith(NetworkNodeOwner value, $Res Function(NetworkNodeOwner) _then) = _$NetworkNodeOwnerCopyWithImpl;
 @useResult
 $Res call({
- PwModule node, PwModule server
+ PwModule node, PwModule network
 });
 
 
-$PwModuleCopyWith<$Res> get node;$PwModuleCopyWith<$Res> get server;
+$PwModuleCopyWith<$Res> get node;$PwModuleCopyWith<$Res> get network;
 
 }
 /// @nodoc
-class _$TcpServerOwnerCopyWithImpl<$Res>
-    implements $TcpServerOwnerCopyWith<$Res> {
-  _$TcpServerOwnerCopyWithImpl(this._self, this._then);
+class _$NetworkNodeOwnerCopyWithImpl<$Res>
+    implements $NetworkNodeOwnerCopyWith<$Res> {
+  _$NetworkNodeOwnerCopyWithImpl(this._self, this._then);
 
-  final TcpServerOwner _self;
-  final $Res Function(TcpServerOwner) _then;
+  final NetworkNodeOwner _self;
+  final $Res Function(NetworkNodeOwner) _then;
 
 /// Create a copy of NodeOwner
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? node = null,Object? server = null,}) {
-  return _then(TcpServerOwner(
+@pragma('vm:prefer-inline') $Res call({Object? node = null,Object? network = null,}) {
+  return _then(NetworkNodeOwner(
 node: null == node ? _self.node : node // ignore: cast_nullable_to_non_nullable
-as PwModule,server: null == server ? _self.server : server // ignore: cast_nullable_to_non_nullable
+as PwModule,network: null == network ? _self.network : network // ignore: cast_nullable_to_non_nullable
 as PwModule,
   ));
 }
@@ -335,10 +335,10 @@ $PwModuleCopyWith<$Res> get node {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$PwModuleCopyWith<$Res> get server {
+$PwModuleCopyWith<$Res> get network {
   
-  return $PwModuleCopyWith<$Res>(_self.server, (value) {
-    return _then(_self.copyWith(server: value));
+  return $PwModuleCopyWith<$Res>(_self.network, (value) {
+    return _then(_self.copyWith(network: value));
   });
 }
 }

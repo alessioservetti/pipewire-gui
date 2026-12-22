@@ -9,7 +9,6 @@ import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_rates.da
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node_type.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_port.dart';
-import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_tcp_server.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'patchbay_view_provider.g.dart';
@@ -19,8 +18,9 @@ part 'patchbay_view_provider.g.dart';
 /// Own rate = negotiated `Format.rate` (pw-dump); group rate = rate measured by the PipeWire
 /// profiler for the node's driver (pw-top). Notifies only when the resulting view changes:
 /// a volume change still produces an equal view.
-/// A TCP server loaded without a node (e.g. from a terminal) is a box too, with no ports: it is
-/// only a pactl module, shown to see it and remove it.
+/// A TCP server, RTP sender or receiver with no node (e.g. a server loaded from a terminal, a
+/// receiver still waiting for a sender) is a box too, with no ports: it is only a pactl module,
+/// shown to see it and remove it.
 @riverpod
 PatchbayView patchbayView(Ref ref) {
   final graph = ref.watch(pipewireGraphProvider.select((s) => s.value)) ?? const GraphSnapshot();
@@ -52,10 +52,7 @@ PatchbayView patchbayView(Ref ref) {
         resampling: resamples(node, driverRates),
         hasVolume: node.hasVolume,
         isDefault: node.name == graph.defaultSinkName || node.name == graph.defaultSourceName,
-        address: switch (node.tcpServer) {
-          final PwTcpServer server => 'TCP server ${server.address}',
-          null => node.module?.arguments['server'],
-        },
+        address: _address(node),
         owner: node.owner,
         inputs: _sorted(portsByNode[node.id] ?? const [], PortDirection.input),
         outputs: _sorted(portsByNode[node.id] ?? const [], PortDirection.output),
@@ -63,17 +60,20 @@ PatchbayView patchbayView(Ref ref) {
     );
   }
 
-  final withNode = graph.nodes.map((n) => n.tcpServer).nonNulls.toSet();
-  for (final server in graph.tcpServers.where((s) => !withNode.contains(s))) {
+  // Modules already on screen: through the null sink made for them, or through their own streams.
+  final shown = {
+    for (final node in graph.nodes) ...[node.network?.module.index, node.module?.index],
+  };
+  for (final network in graph.networkModules.where((n) => !shown.contains(n.module.index))) {
     nodes.add(
       PatchbayNode(
         // Module indices start at 2^29: no clash with the PipeWire ids of the nodes.
-        id: server.module.index,
-        key: '${server.module.name}|${server.address}',
-        title: 'TCP server',
-        type: PwNodeType.tcpServer,
-        address: server.address,
-        owner: NodeOwner.module(server.module),
+        id: network.module.index,
+        key: '${network.module.name}|${network.address}',
+        title: network.title,
+        type: PwNodeType.network,
+        address: network.address,
+        owner: NodeOwner.module(network.module),
       ),
     );
   }
@@ -83,6 +83,18 @@ PatchbayView patchbayView(Ref ref) {
     links: graph.links,
     internalLinks: _internalLinks(visible),
   );
+}
+
+/// Network line of a node: the network module a null sink was made for, where an RTP stream is
+/// sent, the server a TCP client plays on. Null for any other node.
+String? _address(PwNode node) {
+  if (node.network case final network?) {
+    return '${network.title} ${network.address}';
+  }
+  if (node.rtpDestination case final String destination) {
+    return 'RTP $destination';
+  }
+  return node.module?.arguments['server'];
 }
 
 IList<PwPort> _sorted(List<PwPort> ports, PortDirection direction) =>

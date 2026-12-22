@@ -10,13 +10,16 @@ import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_owner.da
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_device.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_link.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_module.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_network_module.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node_type.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_port.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_profile.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_remote_sink.dart';
-import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_tcp_server.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/rtp_receiver_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/rtp_sender_spec.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/tcp_server_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/virtual_node_spec.dart';
 
 typedef _Mixer = ({double volume, bool mute});
 
@@ -42,18 +45,19 @@ abstract final class PwGraphTransformer {
         if (o.type == PwObjectType.client) o.id: o,
     };
     final modulesByIndex = <int, PwModule>{for (final m in modules) m.index: _module(m)};
-    final tcpServers = modulesByIndex.values.map(_tcpServer).nonNulls.toIList();
+    final networkModules = modulesByIndex.values.map(_networkModule).nonNulls.toIList();
+    final networkOwners = _networkOwners(objects, modulesByIndex, networkModules);
     final metadata = _metadata(objects);
 
     return GraphSnapshot(
       nodes: objects
           .where((o) => o.type == PwObjectType.node)
-          .map((o) => _node(o, devicesById, clientsById, modulesByIndex, tcpServers))
+          .map((o) => _node(o, devicesById, clientsById, modulesByIndex, networkModules, networkOwners))
           .toIList(),
       devices: objects.where((o) => o.type == PwObjectType.device).map(_device).toIList(),
       ports: objects.where((o) => o.type == PwObjectType.port).map(_port).nonNulls.toIList(),
       links: objects.where((o) => o.type == PwObjectType.link).map(_link).nonNulls.toIList(),
-      tcpServers: tcpServers,
+      networkModules: networkModules,
       defaultSinkName: metadata.sink,
       defaultSourceName: metadata.source,
       clock: metadata.clock,
@@ -69,13 +73,12 @@ abstract final class PwGraphTransformer {
     Map<int, PwObjectDto> devicesById,
     Map<int, PwObjectDto> clientsById,
     Map<int, PwModule> modulesByIndex,
-    IList<PwTcpServer> tcpServers,
+    IList<PwNetworkModule> networkModules,
+    Map<int, NodeOwner> networkOwners,
   ) {
     final props = _props(o.info);
     final deviceId = _int(props['device.id']);
     final module = modulesByIndex[_int(props['pulse.module.id'])];
-    final serverPort = _int(props[TcpServerSpec.portProperty]);
-    final tcpServer = tcpServers.where((server) => server.port == serverPort).firstOrNull;
     final mixer = _routeMixer(devicesById[deviceId], _int(props['card.profile.device'])) ?? _nodeMixer(o.info);
 
     return PwNode(
@@ -95,30 +98,71 @@ abstract final class PwGraphTransformer {
       hasVolume: mixer != null,
       rate: _int(_params(o.info, 'Format').firstOrNull?['rate']),
       module: module,
-      tcpServer: tcpServer,
-      owner: _owner(module, tcpServer, _int(props['client.id']), clientsById),
+      network: _madeFor(props, networkModules),
+      rtpDestination: _rtpDestination(props),
+      owner: _owner(module, networkOwners, _int(props['client.id']), clientsById),
       linkGroup: _string(props['node.link-group']),
       driverId: _int(props['node.driver-id']),
       resampleDisabled: props['resample.disable'] == true,
     );
   }
 
-  /// Removable owner of a node: its pactl module (with the [tcpServer] it was made for), else its
-  /// client when that is a `pw-loopback` process (`application.process.binary` of the Client
+  /// Removable owner of a node: its pactl module (with the network module or the null sink that goes
+  /// with it, see [_networkOwners]), else its client when that is a `pw-loopback` process (`application.process.binary` of the Client
   /// object, `client.id` of the node).
   /// Any other client (apps, WirePlumber) is not an owner the GUI may destroy.
-  static NodeOwner? _owner(PwModule? module, PwTcpServer? tcpServer, int? clientId, Map<int, PwObjectDto> clientsById) {
+  static NodeOwner? _owner(PwModule? module, Map<int, NodeOwner> networkOwners, int? clientId, Map<int, PwObjectDto> clientsById) {
     final client = _props(clientsById[clientId]?.info);
-    if (module != null && tcpServer != null) {
-      return NodeOwner.tcpServer(node: module, server: tcpServer.module);
-    }
     if (module != null) {
-      return NodeOwner.module(module);
+      return networkOwners[module.index] ?? NodeOwner.module(module);
     }
     if (clientId != null && client['application.process.binary'] == 'pw-loopback') {
       return NodeOwner.loopbackProcess(clientId: clientId, processId: _int(client['application.process.id']));
     }
     return null;
+  }
+
+  /// Owner shared by a network module and the null sink made for it, by the index of either: the
+  /// null sink and the RTP streams of the module go away together.
+  static Map<int, NodeOwner> _networkOwners(
+    List<PwObjectDto> objects,
+    Map<int, PwModule> modulesByIndex,
+    IList<PwNetworkModule> networkModules,
+  ) {
+    final owners = <int, NodeOwner>{};
+    for (final props in objects.where((o) => o.type == PwObjectType.node).map((o) => _props(o.info))) {
+      final node = modulesByIndex[_int(props['pulse.module.id'])];
+      final network = _madeFor(props, networkModules)?.module;
+      if (node != null && network != null) {
+        final owner = NodeOwner.network(node: node, network: network);
+        owners[node.index] = owner;
+        owners[network.index] = owner;
+      }
+    }
+    return owners;
+  }
+
+  /// Network module a null sink was made for: the TCP server on the port in its properties, or the
+  /// RTP sender / receiver that names it in its arguments. Null for any other node.
+  static PwNetworkModule? _madeFor(Map<String, dynamic> props, IList<PwNetworkModule> networkModules) {
+    final name = _string(props['node.name']);
+    final serverPort = _int(props[TcpServerSpec.portProperty]);
+    final forRtp = props[NullSinkSpec.rtpProperty] == true;
+    return networkModules
+        .where(
+          (network) => switch (network) {
+            PwTcpServer(:final port) => port == serverPort,
+            PwRtpSender(:final sinkName) => forRtp && sinkName == name,
+            PwRtpReceiver(:final sinkName) => forRtp && sinkName == name,
+          },
+        )
+        .firstOrNull;
+  }
+
+  static String? _rtpDestination(Map<String, dynamic> props) {
+    final address = _string(props['rtp.destination.ip']);
+    final port = _int(props['rtp.destination.port']);
+    return address != null && port != null ? '$address:$port' : null;
   }
 
   static PwNodeType _nodeType(String? mediaClass) => switch (mediaClass) {
@@ -208,14 +252,31 @@ abstract final class PwGraphTransformer {
 
   static PwModule _module(PactlModuleDto dto) => PwModule(index: dto.index, name: dto.name, arguments: _moduleArguments(dto.argument));
 
-  /// `module-native-protocol-tcp port=4713 listen=0.0.0.0`, null for any other module.
-  static PwTcpServer? _tcpServer(PwModule module) {
-    if (module.name == TcpServerSpec.name) {
-      return PwTcpServer(
-        module: module,
-        port: _int(module.arguments['port']) ?? TcpServerSpec.defaultPort,
-        listen: module.arguments['listen'],
-      );
+  /// TCP server, RTP sender or receiver with its arguments, null for any other module.
+  static PwNetworkModule? _networkModule(PwModule module) => switch (module.name) {
+    TcpServerSpec.name => PwNetworkModule.tcpServer(
+      module: module,
+      port: _int(module.arguments['port']) ?? TcpServerSpec.defaultPort,
+      listen: module.arguments['listen'],
+    ),
+    RtpSenderSpec.name => PwNetworkModule.rtpSender(
+      module: module,
+      destination: module.arguments['destination_ip'] ?? RtpReceiverSpec.multicastGroup,
+      sinkName: _monitoredSink(module.arguments['source']),
+    ),
+    RtpReceiverSpec.name => PwNetworkModule.rtpReceiver(
+      module: module,
+      sapAddress: module.arguments['sap_address'] ?? RtpReceiverSpec.multicastGroup,
+      sinkName: module.arguments['sink'],
+    ),
+    _ => null,
+  };
+
+  /// `rtp_out.monitor` → `rtp_out`; null for a source that is not a sink monitor.
+  static String? _monitoredSink(String? source) {
+    const suffix = '.monitor';
+    if (source != null && source.endsWith(suffix)) {
+      return source.substring(0, source.length - suffix.length);
     }
     return null;
   }

@@ -44,10 +44,11 @@ sealed class VirtualNodeSpec implements PulseModuleSpec {
 
   /// Node properties as one quoted module argument value. [audioRate] goes in as `audio.rate`
   /// for the modules that accept `rate=` but do not apply it (remap-sink / remap-source).
-  String _properties({int? audioRate, int? tcpServerPort}) => _quoted([
+  String _properties({int? audioRate, int? tcpServerPort, bool forRtp = false}) => _quoted([
     'device.description=${_quoted(description.isEmpty ? name : description, '"')}',
     if (audioRate != null) 'audio.rate=$audioRate',
     if (tcpServerPort != null) '${TcpServerSpec.portProperty}=$tcpServerPort',
+    if (forRtp) '${NullSinkSpec.rtpProperty}=true',
     if (resampleDisable) 'resample.disable=true',
     if (extraProperties.trim().isNotEmpty) extraProperties.trim(),
   ].join(' '), "'");
@@ -64,10 +65,18 @@ final class NullSinkSpec extends VirtualNodeSpec {
     super.resampleDisable,
     super.extraProperties,
     this.tcpServerPort,
+    this.forRtp = false,
   });
+
+  /// Property of the null sinks with [forRtp].
+  static const rtpProperty = 'pipewire-gui.rtp';
 
   /// Port of the [TcpServerSpec] this sink is made for: its clients play into it.
   final int? tcpServerPort;
+
+  /// The sink is made for the RTP sender or receiver loaded after it, that names it in its
+  /// arguments (`source=<name>.monitor`, `sink=<name>`).
+  final bool forRtp;
 
   @override
   String get moduleName => 'module-null-sink';
@@ -75,7 +84,7 @@ final class NullSinkSpec extends VirtualNodeSpec {
   @override
   List<String> get moduleArguments => [
     'sink_name=$name',
-    'sink_properties=${_properties(tcpServerPort: tcpServerPort)}',
+    'sink_properties=${_properties(tcpServerPort: tcpServerPort, forRtp: forRtp)}',
     ..._channelArguments,
     if (rate case final int explicit) 'rate=$explicit',
   ];

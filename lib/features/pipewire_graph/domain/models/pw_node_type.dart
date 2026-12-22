@@ -6,6 +6,6 @@ enum PwNodeType {
   audioStreamInput, // Stream/Input/Audio (apps that record, loopback capture)
   midiBridge, // Midi/Bridge
   video, // Video/*, Stream/*/Video
-  tcpServer, // module-native-protocol-tcp without a node: a pactl module, not a PipeWire node
+  network, // PwNetworkModule without a node: a pactl module, not a PipeWire node
   other, // drivers, unknown
 }

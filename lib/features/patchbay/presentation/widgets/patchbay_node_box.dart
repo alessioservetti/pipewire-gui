@@ -202,7 +202,7 @@ class _PatchbayNodeBoxState extends State<PatchbayNodeBox> {
         return const Icon(Icons.piano, size: 16, color: Colors.red);
       case PwNodeType.video:
         return const Icon(Icons.videocam, size: 16, color: Colors.deepPurple);
-      case PwNodeType.tcpServer:
+      case PwNodeType.network:
         return const Icon(Icons.dns, size: 16, color: Colors.teal);
       case PwNodeType.other:
         return const Icon(Icons.device_unknown, size: 16, color: Colors.grey);

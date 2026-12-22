@@ -24,7 +24,7 @@ mixin _$PatchbayNode {
  bool get resampling;/// The node has a volume to show and set. The value itself is not here (see [PatchbayView]):
 /// the volume bar reads it on its own.
  bool get hasVolume;/// Default sink or default source (`default` metadata).
- bool get isDefault;/// Network line of a TCP server (where it listens) or client (the server it plays on).
+ bool get isDefault;/// Network line of the TCP and RTP nodes: where they listen, send or play.
  String? get address;/// What keeps the node alive (pactl module or pw-loopback process), null if the GUI cannot
 /// remove it. Removing it removes every node with the same owner.
  NodeOwner? get owner; IList<PwPort> get inputs; IList<PwPort> get outputs;
@@ -271,7 +271,7 @@ class _PatchbayNode implements PatchbayNode {
 @override@JsonKey() final  bool hasVolume;
 /// Default sink or default source (`default` metadata).
 @override@JsonKey() final  bool isDefault;
-/// Network line of a TCP server (where it listens) or client (the server it plays on).
+/// Network line of the TCP and RTP nodes: where they listen, send or play.
 @override final  String? address;
 /// What keeps the node alive (pactl module or pw-loopback process), null if the GUI cannot
 /// remove it. Removing it removes every node with the same owner.

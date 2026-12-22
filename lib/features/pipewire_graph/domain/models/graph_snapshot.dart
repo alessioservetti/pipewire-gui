@@ -3,9 +3,9 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/clock_settings.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_device.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_link.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_network_module.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_port.dart';
-import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_tcp_server.dart';
 
 part 'graph_snapshot.freezed.dart';
 
@@ -22,8 +22,8 @@ abstract class GraphSnapshot with _$GraphSnapshot {
     @Default(IListConst<PwPort>([])) IList<PwPort> ports,
     @Default(IListConst<PwLink>([])) IList<PwLink> links,
 
-    /// TCP servers of pipewire-pulse loaded as pactl modules.
-    @Default(IListConst<PwTcpServer>([])) IList<PwTcpServer> tcpServers,
+    /// TCP servers, RTP senders and receivers loaded as pactl modules.
+    @Default(IListConst<PwNetworkModule>([])) IList<PwNetworkModule> networkModules,
 
     /// `default.audio.sink` from the `default` metadata (node name).
     String? defaultSinkName,

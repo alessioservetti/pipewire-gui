@@ -16,6 +16,7 @@ import 'package:pipewire_gui/features/pipewire_graph/application/pipewire_graph_
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/graph_snapshot.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/node_owner.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pulse_module_spec.dart';
+import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_network_module.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node.dart';
 import 'package:pipewire_gui/features/pipewire_graph/domain/models/pw_node_type.dart';
 import 'package:pipewire_gui/features/pipewire_graph/presentation/graph_gate.dart';
@@ -86,7 +87,8 @@ class PatchbayPage extends ConsumerWidget {
         sinks: sinks,
         sources: [..._options(nodes, PwNodeType.audioSource), ...monitors],
         takenNames: {for (final node in nodes) node.name},
-        takenPorts: {for (final server in graph.tcpServers) server.port},
+        takenPorts: {for (final server in graph.networkModules.whereType<PwTcpServer>()) server.port},
+        rtpReceiverRunning: graph.networkModules.any((network) => network is PwRtpReceiver),
       ),
     );
     if (modules != null && context.mounted) {
@@ -139,8 +141,8 @@ class PatchbayPage extends ConsumerWidget {
   /// What removing [owner] runs, for the confirmation.
   String _removalCommand(NodeOwner owner) => switch (owner) {
     ModuleOwner(:final module) => 'pactl unload-module ${module.index}  # ${module.name}',
-    TcpServerOwner(:final server, :final node) =>
-      'pactl unload-module ${server.index}  # ${server.name}\n'
+    NetworkNodeOwner(:final network, :final node) =>
+      'pactl unload-module ${network.index}  # ${network.name}\n'
           'pactl unload-module ${node.index}  # ${node.name}',
     LoopbackProcessOwner(:final clientId, :final processId) =>
       'pw-cli destroy $clientId  # pw-loopback, PID ${processId ?? '?'} exits',
